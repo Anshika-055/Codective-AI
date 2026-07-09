@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}Teacher Dashboard — CoDetective{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}">
+<style>
+.welcome-banner {
+    background: linear-gradient(135deg, #1a1040 0%, #0f1f3d 100%);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+    animation: fadeInUp 0.5s ease both;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.welcome-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 80% 50%, rgba(108,99,255,0.3) 0%, transparent 60%);
+}
+
+.welcome-text {
+    position: relative;
+    z-index: 1;
+}
+
+.welcome-text h1 {
+    color: white;
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+    letter-spacing: -0.3px;
+}
+
+.welcome-text p {
+    color: rgba(255,255,255,0.5);
+    font-size: 0.875rem;
+}
+
+.welcome-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="welcome-banner">
+    <div class="welcome-text">
+        <h1><i class="fas fa-wave-square" style="margin-right:10px;opacity:0.8;"></i>Welcome back, {{ current_user.username }}!</h1>
+        <p>Here's what's happening with your assignments today.</p>
+    </div>
+    <div class="welcome-actions">
+        <a href="{{ url_for('teacher.create_assignment') }}" class="btn">
+            <i class="fas fa-plus"></i> New Assignment
+        </a>
+        <a href="{{ url_for('teacher.assignments') }}" class="btn btn-secondary">
+            <i class="fas fa-list-check"></i> All Assignments
+        </a>
+    </div>
+</div>
+
+<div class="dashboard-stats">
+    <div class="stat-card">
+        <div class="stat-icon"><i class="fas fa-clipboard-list"></i></div>
+        <div class="stat-content">
+            <h3 data-count="{{ assignments|length }}">{{ assignments|length }}</h3>
+            <p>Total Assignments</p>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon"><i class="fas fa-file-code"></i></div>
+        <div class="stat-content">
+            <h3 data-count="{{ total_submissions }}">{{ total_submissions }}</h3>
+            <p>Total Submissions</p>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon"><i class="fas fa-chart-line"></i></div>
+        <div class="stat-content">
+            <h3 data-count="{{ assignments_with_submissions }}">{{ assignments_with_submissions }}</h3>
+            <p>Active Assignments</p>
+        </div>
+    </div>
+</div>
+
+<div class="recent-assignments">
+    <h2><i class="fas fa-clock" style="color:var(--primary);font-size:0.9rem;"></i> Recent Assignments</h2>
+
+    {% if assignments %}
+        <div class="assignments-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Created</th>
+                        <th>Deadline</th>
+                        <th>Submissions</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for assignment in assignments[:5] %}
+                        <tr style="animation: fadeInUp 0.4s {{ loop.index * 0.05 }}s ease both;">
+                            <td style="font-weight:600;">{{ assignment.title }}</td>
+                            <td style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--muted);">{{ assignment.created_at.strftime('%Y-%m-%d') }}</td>
+                            <td style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--muted);">{{ assignment.deadline.strftime('%Y-%m-%d') if assignment.deadline else '—' }}</td>
+                            <td>
+                                <span style="background:rgba(108,99,255,0.08);color:var(--primary);padding:3px 12px;border-radius:20px;font-size:0.82rem;font-weight:700;font-family:'JetBrains Mono',monospace;">
+                                    {{ assignment.submissions|length }}
+                                </span>
+                            </td>
+                            <td>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <a href="{{ url_for('teacher.view_assignment', assignment_id=assignment.id) }}" class="btn btn-sm">View</a>
+                                    {% if assignment.submissions %}
+                                        <a href="{{ url_for('teacher.student_similarity', assignment_id=assignment.id) }}" class="btn btn-sm btn-secondary">Similarity</a>
+                                        <a href="{{ url_for('teacher.ai_similarity', assignment_id=assignment.id) }}" class="btn btn-sm btn-info">AI Check</a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="view-all">
+            <a href="{{ url_for('teacher.assignments') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-right"></i> View All Assignments
+            </a>
+        </div>
+    {% else %}
+        <div class="no-assignments">
+            <i class="fas fa-inbox" style="font-size:3rem;color:var(--border);margin-bottom:16px;display:block;"></i>
+            <p>You haven't created any assignments yet.</p>
+            <a href="{{ url_for('teacher.create_assignment') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Create Your First Assignment
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Animate stat counters
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.stat-content h3[data-count]').forEach(el => {
+        const target = parseInt(el.getAttribute('data-count'));
+        if (isNaN(target)) return;
+        let start = 0;
+        const duration = 1200;
+        const step = timestamp => {
+            if (!start) start = timestamp;
+            const progress = Math.min((timestamp - start) / duration, 1);
+            el.textContent = Math.floor(progress * target);
+            if (progress < 1) requestAnimationFrame(step);
+            else el.textContent = target;
+        };
+        requestAnimationFrame(step);
+    });
+});
+</script>
+{% endblock %}

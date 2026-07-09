@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard — CoDetective{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">
+<style>
+.welcome-banner {
+    background: linear-gradient(135deg, #1a1040 0%, #0f1f3d 100%);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeInUp 0.5s ease both;
+}
+.welcome-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 80% 50%, rgba(14,165,233,0.25) 0%, transparent 60%);
+}
+.welcome-banner h1 {
+    color: white;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    margin-bottom: 4px;
+    position: relative;
+    z-index: 1;
+}
+.welcome-banner p {
+    color: rgba(255,255,255,0.5);
+    font-size: 0.875rem;
+    position: relative;
+    z-index: 1;
+}
+.assignments-section-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    animation: fadeInUp 0.5s 0.1s ease both;
+}
+.assignments-section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="welcome-banner">
+    <h1><i class="fas fa-graduation-cap" style="margin-right:10px;opacity:0.8;"></i>Hello, {{ current_user.username }}!</h1>
+    <p>Here are your active assignments. Stay on top of your deadlines!</p>
+</div>
+
+<div class="assignments-section-title">
+    <i class="fas fa-list-check"></i> Open Assignments
+</div>
+
+{% if assignments %}
+    <div class="assignments-grid">
+        {% for assignment in assignments %}
+            <div class="assignment-card {% if now > assignment.deadline %}expired{% endif %}">
+                <div class="assignment-header">
+                    <h3>{{ assignment.title }}</h3>
+                    <span class="deadline">
+                        <i class="fas fa-clock" style="margin-right:4px;"></i>
+                        {{ assignment.deadline.strftime('%b %d') if assignment.deadline else 'No deadline' }}
+                    </span>
+                </div>
+                <div class="assignment-description">
+                    {{ assignment.description[:100] }}{% if assignment.description|length > 100 %}…{% endif %}
+                </div>
+                <div class="assignment-footer">
+                    {% if assignment.id in submissions %}
+                        <span class="status submitted">
+                            <i class="fas fa-check" style="margin-right:4px;"></i>Submitted
+                        </span>
+                        <span class="submission-date">{{ submissions[assignment.id].submitted_at.strftime('%b %d, %H:%M') }}</span>
+                    {% elif now > assignment.deadline %}
+                        <span class="status expired">
+                            <i class="fas fa-xmark" style="margin-right:4px;"></i>Expired
+                        </span>
+                    {% else %}
+                        <a href="{{ url_for('student.upload', assignment_id=assignment.id) }}" class="btn">
+                            <i class="fas fa-upload"></i> Submit
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="no-assignments">
+        <i class="fas fa-inbox" style="font-size:3rem;color:var(--border);margin-bottom:16px;display:block;"></i>
+        <p>No assignments available at the moment. Check back soon!</p>
+    </div>
+{% endif %}
+{% endblock %}

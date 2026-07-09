@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block title %}{{ assignment.title }} — CoDetective{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}">
+<style>
+.va-hero {
+    background: linear-gradient(135deg, #1a1040 0%, #0f1f3d 100%);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 28px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeInUp 0.5s ease both;
+}
+.va-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 80% 50%, rgba(108,99,255,0.3) 0%, transparent 60%);
+}
+.va-hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+    margin-bottom: 20px;
+}
+.va-hero h1 {
+    color: white;
+    font-size: 1.65rem;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    margin-bottom: 8px;
+}
+.va-meta {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.va-meta span {
+    color: rgba(255,255,255,0.5);
+    font-size: 0.82rem;
+    font-family: 'JetBrains Mono', monospace;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.06);
+    padding: 4px 12px;
+    border-radius: 20px;
+}
+.va-meta i { font-size: 0.72rem; }
+.va-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+}
+
+/* Stats row inside hero */
+.va-stats {
+    display: flex;
+    gap: 32px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+    padding-top: 20px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+}
+.va-stat { text-align: center; }
+.va-stat .num { font-size: 1.6rem; font-weight: 700; color: white; font-family: 'JetBrains Mono', monospace; line-height: 1; }
+.va-stat .lbl { font-size: 0.7rem; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.7px; margin-top: 4px; }
+
+/* Description card */
+.desc-card {
+    background: white;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 28px;
+    margin-bottom: 28px;
+    border: 1px solid rgba(108,99,255,0.06);
+    animation: fadeInUp 0.5s 0.1s ease both;
+}
+.desc-card h2 {
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.desc-card h2 i { color: var(--primary); }
+.desc-body {
+    background: var(--light);
+    border-radius: var(--radius-sm);
+    padding: 18px;
+    font-size: 0.9rem;
+    color: var(--dark2);
+    line-height: 1.75;
+    border: 1px solid var(--border);
+    white-space: pre-wrap;
+}
+
+/* Submissions table card */
+.subs-card {
+    background: white;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 28px;
+    border: 1px solid rgba(108,99,255,0.06);
+    animation: fadeInUp 0.5s 0.2s ease both;
+}
+.subs-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.subs-card h2 {
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.subs-card h2 i { color: var(--primary); }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Hero Banner -->
+<div class="va-hero">
+    <div class="va-hero-top">
+        <div>
+            <h1>{{ assignment.title }}</h1>
+            <div class="va-meta">
+                <span><i class="fas fa-calendar-plus"></i> {{ assignment.created_at.strftime('%b %d, %Y') }}</span>
+                {% if assignment.deadline %}
+                    <span><i class="fas fa-clock"></i> Due {{ assignment.deadline.strftime('%b %d, %Y') }}</span>
+                {% endif %}
+                <span><i class="fas fa-signal"></i> {{ assignment.difficulty | capitalize if assignment.difficulty else 'Medium' }}</span>
+            </div>
+        </div>
+        <div class="va-actions">
+            <a href="{{ url_for('teacher.assignments') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Back
+            </a>
+            {% if submissions %}
+                <a href="{{ url_for('teacher.student_similarity', assignment_id=assignment.id) }}" class="btn btn-secondary">
+                    <i class="fas fa-users"></i> Student Similarity
+                </a>
+                <a href="{{ url_for('teacher.ai_similarity', assignment_id=assignment.id) }}" class="btn btn-info">
+                    <i class="fas fa-robot"></i> AI Detection
+                </a>
+            {% endif %}
+            <a href="{{ url_for('teacher.delete_assignment', assignment_id=assignment.id) }}"
+               class="btn btn-danger"
+               onclick="return confirm('Delete this assignment and all its submissions? This cannot be undone.');">
+                <i class="fas fa-trash"></i> Delete
+            </a>
+        </div>
+    </div>
+    <div class="va-stats">
+        <div class="va-stat">
+            <div class="num">{{ submissions | length }}</div>
+            <div class="lbl">Submissions</div>
+        </div>
+        <div class="va-stat">
+            <div class="num">{{ assignment.difficulty | capitalize if assignment.difficulty else 'Medium' }}</div>
+            <div class="lbl">Difficulty</div>
+        </div>
+        <div class="va-stat">
+            <div class="num">{{ assignment.deadline.strftime('%b %d') if assignment.deadline else '—' }}</div>
+            <div class="lbl">Deadline</div>
+        </div>
+    </div>
+</div>
+
+<!-- Description -->
+<div class="desc-card">
+    <h2><i class="fas fa-align-left"></i> Description</h2>
+    <div class="desc-body">{{ assignment.description }}</div>
+</div>
+
+<!-- Submissions -->
+<div class="subs-card">
+    <div class="subs-card-header">
+        <h2><i class="fas fa-file-code"></i> Submissions ({{ submissions | length }})</h2>
+        {% if submissions %}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a href="{{ url_for('teacher.student_similarity', assignment_id=assignment.id) }}" class="btn btn-sm btn-secondary">
+                    <i class="fas fa-users"></i> Compare All
+                </a>
+                <a href="{{ url_for('teacher.ai_similarity', assignment_id=assignment.id) }}" class="btn btn-sm btn-info">
+                    <i class="fas fa-robot"></i> Check AI
+                </a>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if submissions %}
+        <div class="assignments-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Student</th>
+                        <th>File</th>
+                        <th>Submitted</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for submission in submissions %}
+                        <tr style="animation: fadeInUp 0.3s {{ loop.index * 0.04 }}s ease both;">
+                            <td style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:0.8rem;">{{ loop.index }}</td>
+                            <td>
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--secondary));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:0.8rem;flex-shrink:0;">
+                                        {{ submission.student.username[0].upper() }}
+                                    </div>
+                                    <span style="font-weight:600;">{{ submission.student.username }}</span>
+                                </div>
+                            </td>
+                            <td style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--dark2);">
+                                <i class="fas fa-file-code" style="color:var(--primary);margin-right:6px;"></i>{{ submission.filename }}
+                            </td>
+                            <td style="font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:var(--muted);">{{ submission.submitted_at.strftime('%b %d, %H:%M') }}</td>
+                            <td>
+                                <a href="{{ url_for('static', filename='uploads/' + submission.filename) }}"
+                                   class="btn btn-sm" download>
+                                    <i class="fas fa-download"></i> Download
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="no-submissions" style="padding:40px;text-align:center;">
+            <i class="fas fa-inbox" style="font-size:2.5rem;color:var(--border);display:block;margin-bottom:14px;"></i>
+            <p style="color:var(--muted);">No submissions yet. Students will appear here after uploading.</p>
+        </div>
+    {% endif %}
+</div>
+
+{% endblock %}

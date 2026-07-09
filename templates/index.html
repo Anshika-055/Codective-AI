@@ -1,0 +1,505 @@
+{% extends "base.html" %}
+
+{% block title %}PlagFlag — Code Similarity Detection{% endblock %}
+
+{% block extra_css %}
+<style>
+/* ─── HERO ─── */
+.hero-section {
+    background: linear-gradient(135deg, #1a1040 0%, #0f1f3d 50%, #0d1f2d 100%);
+    color: white;
+    padding: 110px 0 90px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    margin: -36px -24px 0;
+}
+
+.hero-section::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(ellipse at 20% 30%, rgba(108,99,255,0.3) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 70%, rgba(14,165,233,0.2) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 50%, rgba(245,158,11,0.05) 0%, transparent 70%);
+    pointer-events: none;
+}
+
+/* Animated grid */
+.hero-section::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(108,99,255,0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(108,99,255,0.06) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    animation: gridFloat 20s linear infinite;
+}
+
+@keyframes gridFloat {
+    from { background-position: 0 0; }
+    to   { background-position: 48px 48px; }
+}
+
+.hero-content {
+    position: relative;
+    z-index: 1;
+}
+
+.hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(108,99,255,0.2);
+    border: 1px solid rgba(108,99,255,0.4);
+    color: var(--primary-light);
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    margin-bottom: 28px;
+    animation: fadeInUp 0.6s ease both;
+}
+
+.hero-badge i { animation: pulse 2s ease-in-out infinite; }
+
+.hero-content h1 {
+    font-size: clamp(2.4rem, 5vw, 3.8rem);
+    font-weight: 700;
+    margin-bottom: 22px;
+    line-height: 1.15;
+    letter-spacing: -1.5px;
+    animation: fadeInUp 0.6s 0.1s ease both;
+}
+
+.hero-content h1 .gradient-text {
+    background: linear-gradient(135deg, #A5B4FC 0%, #60A5FA 50%, #34D399 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    background-size: 200% auto;
+    animation: gradientShift 3s linear infinite;
+}
+
+.hero-content p {
+    font-size: 1.1rem;
+    margin-bottom: 36px;
+    max-width: 560px;
+    margin-left: auto;
+    margin-right: auto;
+    opacity: 0.75;
+    line-height: 1.7;
+    animation: fadeInUp 0.6s 0.2s ease both;
+}
+
+.hero-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    animation: fadeInUp 0.6s 0.3s ease both;
+}
+
+.hero-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 32px;
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: white;
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    font-weight: 700;
+    font-size: 0.95rem;
+    transition: var(--transition);
+    box-shadow: 0 0 30px rgba(108,99,255,0.4);
+}
+
+.hero-btn-primary:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0 50px rgba(108,99,255,0.6);
+}
+
+.hero-btn-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 32px;
+    background: transparent;
+    color: white;
+    text-decoration: none;
+    border: 2px solid rgba(255,255,255,0.25);
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    font-size: 0.95rem;
+    transition: var(--transition);
+    backdrop-filter: blur(10px);
+}
+
+.hero-btn-outline:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.5);
+    transform: translateY(-3px);
+}
+
+/* Stats Row */
+.hero-stats {
+    display: flex;
+    justify-content: center;
+    gap: 48px;
+    margin-top: 60px;
+    padding-top: 40px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    flex-wrap: wrap;
+    animation: fadeIn 0.8s 0.5s ease both;
+}
+
+.hero-stat { text-align: center; }
+.hero-stat-num {
+    font-size: 2rem;
+    font-weight: 700;
+    color: white;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: -1px;
+}
+.hero-stat-label {
+    font-size: 0.78rem;
+    color: rgba(255,255,255,0.45);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 500;
+    margin-top: 4px;
+}
+
+/* ─── FEATURES ─── */
+.features-section {
+    padding: 100px 0 80px;
+}
+
+.section-header {
+    text-align: center;
+    margin-bottom: 60px;
+    animation: fadeInUp 0.6s ease both;
+}
+
+.section-tag {
+    display: inline-block;
+    background: rgba(108,99,255,0.08);
+    color: var(--primary);
+    padding: 5px 16px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    border: 1px solid rgba(108,99,255,0.15);
+}
+
+.section-header h2 {
+    font-size: clamp(1.8rem, 3vw, 2.6rem);
+    font-weight: 700;
+    color: var(--dark);
+    letter-spacing: -0.8px;
+    margin-bottom: 12px;
+}
+
+.section-header p {
+    color: var(--muted);
+    font-size: 1rem;
+    max-width: 500px;
+    margin: 0 auto;
+}
+
+.features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 24px;
+}
+
+.feature-card {
+    background: white;
+    border-radius: var(--radius);
+    padding: 32px 28px;
+    box-shadow: var(--shadow);
+    border: 1px solid rgba(108,99,255,0.06);
+    transition: var(--transition);
+    position: relative;
+    overflow: hidden;
+    animation: fadeInUp 0.6s ease both;
+}
+
+.feature-card:nth-child(1) { animation-delay: 0.1s; }
+.feature-card:nth-child(2) { animation-delay: 0.2s; }
+.feature-card:nth-child(3) { animation-delay: 0.3s; }
+.feature-card:nth-child(4) { animation-delay: 0.4s; }
+
+.feature-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--primary), var(--secondary));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.35s ease;
+}
+
+.feature-card:hover::after { transform: scaleX(1); }
+
+.feature-card:hover {
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-6px);
+}
+
+.feature-icon-wrap {
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(108,99,255,0.1), rgba(14,165,233,0.1));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+    transition: var(--transition);
+}
+
+.feature-card:hover .feature-icon-wrap {
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    transform: scale(1.1) rotate(-5deg);
+}
+
+.feature-icon {
+    font-size: 1.6rem;
+    color: var(--primary);
+    transition: var(--transition);
+}
+
+.feature-card:hover .feature-icon { color: white; }
+
+.feature-card h3 {
+    margin-bottom: 10px;
+    color: var(--dark);
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.feature-card p {
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.65;
+}
+
+/* ─── HOW IT WORKS ─── */
+.how-it-works {
+    background: linear-gradient(135deg, #0f1f3d 0%, #1a1040 100%);
+    padding: 100px 0;
+    position: relative;
+    overflow: hidden;
+}
+
+.how-it-works::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(ellipse at 10% 50%, rgba(108,99,255,0.15) 0%, transparent 50%),
+        radial-gradient(ellipse at 90% 50%, rgba(14,165,233,0.1) 0%, transparent 50%);
+}
+
+.how-it-works .section-header h2,
+.how-it-works .section-header p { color: white; }
+.how-it-works .section-header p { opacity: 0.6; }
+.how-it-works .section-tag {
+    background: rgba(108,99,255,0.2);
+    color: var(--primary-light);
+    border-color: rgba(108,99,255,0.3);
+}
+
+.steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 32px;
+    position: relative;
+    z-index: 1;
+}
+
+.steps::before {
+    content: '';
+    position: absolute;
+    top: 35px;
+    left: 12%;
+    right: 12%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(108,99,255,0.4), rgba(14,165,233,0.4), transparent);
+}
+
+.step {
+    text-align: center;
+    animation: fadeInUp 0.6s ease both;
+}
+
+.step:nth-child(1) { animation-delay: 0.1s; }
+.step:nth-child(2) { animation-delay: 0.2s; }
+.step:nth-child(3) { animation-delay: 0.3s; }
+.step:nth-child(4) { animation-delay: 0.4s; }
+
+.step-number {
+    width: 68px;
+    height: 68px;
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin: 0 auto 20px;
+    font-family: 'JetBrains Mono', monospace;
+    box-shadow: 0 0 30px rgba(108,99,255,0.4);
+    transition: var(--transition);
+    animation: float 3s ease-in-out infinite;
+}
+
+.step:nth-child(2) .step-number { animation-delay: 0.5s; }
+.step:nth-child(3) .step-number { animation-delay: 1s; }
+.step:nth-child(4) .step-number { animation-delay: 1.5s; }
+
+.step:hover .step-number { transform: scale(1.15); box-shadow: 0 0 50px rgba(108,99,255,0.6); }
+
+.step h3 {
+    margin-bottom: 10px;
+    color: white;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.step p {
+    color: rgba(255,255,255,0.5);
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="hero-content container">
+        <div class="hero-badge">
+            <i class="fas fa-bolt"></i> AI-Powered Detection Engine
+        </div>
+        <h1>
+            Detect Code <span class="gradient-text">Plagiarism</span><br>With Confidence
+        </h1>
+        <p>Advanced similarity analysis powered by AI. Compare student submissions, detect AI-generated code, and maintain academic integrity effortlessly.</p>
+        <div class="hero-buttons">
+            {% if not current_user.is_authenticated %}
+                <a href="{{ url_for('auth.login') }}" class="hero-btn-primary">
+                    <i class="fas fa-arrow-right-to-bracket"></i> Get Started
+                </a>
+                <a href="{{ url_for('auth.signup') }}" class="hero-btn-outline">
+                    <i class="fas fa-user-plus"></i> Create Account
+                </a>
+            {% else %}
+                <a href="{{ url_for('teacher.dashboard') if current_user.is_teacher else url_for('student.dashboard') }}" class="hero-btn-primary">
+                    <i class="fas fa-gauge-high"></i> Go to Dashboard
+                </a>
+            {% endif %}
+        </div>
+        <div class="hero-stats">
+            <div class="hero-stat">
+                <div class="hero-stat-num">99%</div>
+                <div class="hero-stat-label">Accuracy</div>
+            </div>
+            <div class="hero-stat">
+                <div class="hero-stat-num">5</div>
+                <div class="hero-stat-label">Analysis Metrics</div>
+            </div>
+            <div class="hero-stat">
+                <div class="hero-stat-num">4</div>
+                <div class="hero-stat-label">Languages Supported</div>
+            </div>
+            <div class="hero-stat">
+                <div class="hero-stat-num">&lt;2s</div>
+                <div class="hero-stat-label">Analysis Time</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="features-section">
+    <div class="section-header">
+        <div class="section-tag">Capabilities</div>
+        <h2>Everything You Need to Ensure Integrity</h2>
+        <p>A complete toolkit for teachers and educators to monitor and analyze student code submissions.</p>
+    </div>
+    <div class="features-grid">
+        <div class="feature-card">
+            <div class="feature-icon-wrap">
+                <div class="feature-icon"><i class="fas fa-users"></i></div>
+            </div>
+            <h3>Student vs Student</h3>
+            <p>Compare code between students with token, structure, logic, and semantic similarity analysis.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon-wrap">
+                <div class="feature-icon"><i class="fas fa-robot"></i></div>
+            </div>
+            <h3>AI Detection</h3>
+            <p>Identify code generated by ChatGPT, Copilot, and other AI tools with forensic-level precision.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon-wrap">
+                <div class="feature-icon"><i class="fas fa-chart-radar"></i></div>
+            </div>
+            <h3>Cluster Visualization</h3>
+            <p>See how submissions group naturally using PCA clustering — spot suspicious patterns at a glance.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon-wrap">
+                <div class="feature-icon"><i class="fas fa-shield-halved"></i></div>
+            </div>
+            <h3>Secure Platform</h3>
+            <p>Role-based access for teachers and students. Submissions are securely stored and managed.</p>
+        </div>
+    </div>
+</div>
+
+<div class="how-it-works">
+    <div class="container">
+        <div class="section-header">
+            <div class="section-tag">Workflow</div>
+            <h2>Simple Four-Step Process</h2>
+            <p>Get up and running in minutes — no technical setup required.</p>
+        </div>
+        <div class="steps">
+            <div class="step">
+                <div class="step-number">01</div>
+                <h3>Create Account</h3>
+                <p>Sign up as a teacher or student in under 30 seconds.</p>
+            </div>
+            <div class="step">
+                <div class="step-number">02</div>
+                <h3>Create Assignment</h3>
+                <p>Teachers post assignments with deadlines and difficulty levels.</p>
+            </div>
+            <div class="step">
+                <div class="step-number">03</div>
+                <h3>Students Submit</h3>
+                <p>Students upload their code solutions (.c, .cpp, .java, .py).</p>
+            </div>
+            <div class="step">
+                <div class="step-number">04</div>
+                <h3>Analyze Results</h3>
+                <p>View detailed similarity reports with charts and AI explanations.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,804 @@
+{% extends "base.html" %}
+{% block title %}AI Detection — {{ assignment.title }}{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}">
+<style>
+/* ══════════════════════════════════════════════
+   AI DETECTION PAGE — FIXED
+══════════════════════════════════════════════ */
+.ai-page-header {
+  display:flex; justify-content:space-between; align-items:flex-start;
+  flex-wrap:wrap; gap:16px; margin-bottom:32px; animation:fadeInUp 0.4s ease both;
+}
+.ai-page-header h1 {
+  font-size:2rem; font-weight:800; letter-spacing:-0.5px;
+  background:linear-gradient(135deg,#6C63FF 0%,#0EA5E9 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+.ai-page-header h2 { font-size:0.95rem; color:var(--muted); font-weight:500; margin-top:4px; }
+
+/* ── Selector ── */
+.selector-card {
+  background:white; border-radius:16px; box-shadow:var(--shadow);
+  padding:28px; margin-bottom:24px; border:1.5px solid rgba(108,99,255,0.08);
+  animation:fadeInUp 0.4s 0.05s ease both;
+}
+.card-title {
+  font-size:0.82rem; font-weight:800; color:var(--dark);
+  text-transform:uppercase; letter-spacing:0.6px;
+  display:flex; align-items:center; gap:8px; margin-bottom:6px;
+}
+.card-title i { color:var(--primary); }
+.card-sub-text { font-size:0.82rem; color:var(--muted); margin-bottom:20px; }
+.file-list { display:flex; flex-direction:column; gap:8px; margin-bottom:20px; }
+.file-item {
+  display:flex; align-items:center; gap:12px;
+  padding:13px 16px; border:2px solid var(--border); border-radius:10px;
+  cursor:pointer; transition:all 0.2s ease; background:var(--light);
+}
+.file-item:hover { border-color:rgba(108,99,255,0.4); background:rgba(108,99,255,0.03); }
+.file-item:has(input:checked) { border-color:var(--primary); background:rgba(108,99,255,0.06); }
+.file-item input[type=radio] { accent-color:var(--primary); width:16px; height:16px; cursor:pointer; flex-shrink:0; }
+.fi-icon {
+  width:32px; height:32px; border-radius:8px; flex-shrink:0;
+  background:linear-gradient(135deg,rgba(108,99,255,0.12),rgba(14,165,233,0.12));
+  display:flex; align-items:center; justify-content:center; color:var(--primary); font-size:0.78rem;
+}
+.file-item label { cursor:pointer; font-size:0.875rem; font-weight:600; color:var(--dark2); flex:1; }
+#analyze-btn {
+  background:linear-gradient(135deg,#6C63FF,#0EA5E9); border:none; color:white;
+  font-weight:700; padding:13px 28px; border-radius:10px; cursor:pointer; font-size:0.92rem;
+  display:inline-flex; align-items:center; gap:9px; transition:all 0.25s ease;
+  box-shadow:0 4px 16px rgba(108,99,255,0.35);
+}
+#analyze-btn:disabled { opacity:0.45; cursor:not-allowed; box-shadow:none; background:var(--muted); }
+#analyze-btn:not(:disabled):hover { transform:translateY(-2px); box-shadow:0 8px 28px rgba(108,99,255,0.45); }
+
+/* ── Loading ── */
+.loading { text-align:center; padding:60px 20px; display:none; }
+.spinner { width:52px; height:52px; margin:0 auto 20px; border:4px solid var(--light); border-top:4px solid var(--primary); border-radius:50%; animation:spin 0.8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.loading p { color:var(--muted); font-weight:600; }
+.loading-dots { display:flex; justify-content:center; gap:6px; margin-top:10px; }
+.loading-dots span { width:8px; height:8px; border-radius:50%; background:var(--primary); animation:dotPulse 1.2s ease-in-out infinite; }
+.loading-dots span:nth-child(2){animation-delay:0.2s}.loading-dots span:nth-child(3){animation-delay:0.4s}
+@keyframes dotPulse{0%,80%,100%{transform:scale(0.6);opacity:0.4}40%{transform:scale(1);opacity:1}}
+
+/* ── Error Banner ── */
+#error-banner { background:rgba(239,68,68,0.07); border:1.5px solid rgba(239,68,68,0.3); color:#B91C1C; border-radius:10px; padding:14px 18px; margin-bottom:20px; font-size:0.875rem; font-weight:600; display:none; }
+
+/* ══ AI PROBABILITY HERO ══ */
+.prob-hero {
+  border-radius:18px; padding:32px 36px; margin-bottom:24px;
+  position:relative; overflow:hidden; animation:fadeInUp 0.4s ease both;
+  display:grid; grid-template-columns:auto 1fr auto; gap:28px; align-items:center; border:2px solid transparent;
+}
+.prob-hero::before { content:''; position:absolute; inset:0; background-image:linear-gradient(rgba(255,255,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.03) 1px,transparent 1px); background-size:28px 28px; }
+@media(max-width:640px){ .prob-hero{ grid-template-columns:1fr; text-align:center; justify-items:center; } }
+.prob-hero.risk-critical{ background:linear-gradient(135deg,#1a0505,#2d0f0f); border-color:rgba(239,68,68,0.4); }
+.prob-hero.risk-high    { background:linear-gradient(135deg,#1a0a05,#2d1a0f); border-color:rgba(245,158,11,0.4); }
+.prob-hero.risk-medium  { background:linear-gradient(135deg,#1a1040,#0f1f3d); border-color:rgba(108,99,255,0.4); }
+.prob-hero.risk-low     { background:linear-gradient(135deg,#051a0f,#0f2d1a); border-color:rgba(16,185,129,0.35); }
+.prob-gauge { position:relative; width:130px; height:130px; flex-shrink:0; z-index:1; }
+.prob-gauge svg { transform:rotate(-90deg); }
+.gauge-track { fill:none; stroke:rgba(255,255,255,0.08); stroke-width:10; }
+.gauge-fill  { fill:none; stroke-width:10; stroke-linecap:round; stroke-dasharray:345; stroke-dashoffset:345; transition:stroke-dashoffset 1.4s cubic-bezier(0.4,0,0.2,1); }
+.gauge-fill.critical{ stroke:#EF4444; filter:drop-shadow(0 0 8px rgba(239,68,68,0.6)); }
+.gauge-fill.high    { stroke:#F59E0B; filter:drop-shadow(0 0 8px rgba(245,158,11,0.6)); }
+.gauge-fill.medium  { stroke:#6C63FF; filter:drop-shadow(0 0 8px rgba(108,99,255,0.6)); }
+.gauge-fill.low     { stroke:#10B981; filter:drop-shadow(0 0 8px rgba(16,185,129,0.6)); }
+.gauge-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:2; }
+.gauge-pct { font-size:1.9rem; font-weight:800; font-family:'JetBrains Mono',monospace; color:white; line-height:1; }
+.gauge-lbl  { font-size:0.62rem; text-transform:uppercase; letter-spacing:0.6px; color:rgba(255,255,255,0.45); margin-top:3px; }
+.prob-verdict { z-index:1; }
+.prob-emoji { font-size:2.2rem; margin-bottom:7px; }
+.prob-label { font-size:1.2rem; font-weight:800; color:white; letter-spacing:-0.2px; margin-bottom:5px; }
+.prob-sub   { font-size:0.83rem; color:rgba(255,255,255,0.55); line-height:1.6; max-width:340px; }
+.prob-badge { z-index:1; text-align:right; }
+.risk-pill { display:inline-flex; align-items:center; gap:7px; padding:9px 20px; border-radius:30px; font-size:0.82rem; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; }
+.risk-pill.critical{ background:rgba(239,68,68,0.2);  color:#FCA5A5; border:1.5px solid rgba(239,68,68,0.4); }
+.risk-pill.high    { background:rgba(245,158,11,0.2); color:#FCD34D; border:1.5px solid rgba(245,158,11,0.4); }
+.risk-pill.medium  { background:rgba(108,99,255,0.2); color:#C4B5FD; border:1.5px solid rgba(108,99,255,0.4); }
+.risk-pill.low     { background:rgba(16,185,129,0.2); color:#6EE7B7; border:1.5px solid rgba(16,185,129,0.4); }
+.detect-method { margin-top:9px; font-size:0.7rem; color:rgba(255,255,255,0.3); text-transform:uppercase; letter-spacing:0.5px; }
+
+/* Weight breakdown bar under hero */
+.weight-note {
+  background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08);
+  border-radius:8px; padding:10px 16px; margin-top:12px; z-index:1;
+  font-size:0.7rem; color:rgba(255,255,255,0.45); display:flex; gap:14px; flex-wrap:wrap;
+}
+.weight-note span { display:flex; align-items:center; gap:5px; }
+.wdot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+
+/* ══ CHARTS ══ */
+.charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:24px; }
+@media(max-width:700px){ .charts-grid{ grid-template-columns:1fr; } }
+.chart-card { background:white; border-radius:16px; box-shadow:var(--shadow); padding:24px; border:1.5px solid rgba(108,99,255,0.06); animation:fadeInUp 0.4s 0.1s ease both; }
+.chart-card h3 { font-size:0.8rem; font-weight:800; color:var(--dark); text-transform:uppercase; letter-spacing:0.6px; display:flex; align-items:center; gap:8px; margin-bottom:20px; }
+.chart-card h3 i { color:var(--primary); }
+#baseline-badge { margin-left:auto; font-size:0.68rem; font-weight:700; padding:3px 10px; border-radius:20px; text-transform:uppercase; letter-spacing:0.4px; }
+canvas { max-height:260px; }
+
+/* ══ SIGNALS ══ */
+.signals-card { background:white; border-radius:16px; box-shadow:var(--shadow); padding:28px; margin-bottom:24px; border:1.5px solid rgba(108,99,255,0.06); animation:fadeInUp 0.4s 0.15s ease both; }
+.signal-row { display:flex; align-items:center; gap:14px; padding:13px 0; border-bottom:1px solid var(--border); }
+.signal-row:last-child { border-bottom:none; }
+.signal-icon { width:38px; height:38px; border-radius:10px; flex-shrink:0; background:linear-gradient(135deg,rgba(108,99,255,0.1),rgba(14,165,233,0.1)); display:flex; align-items:center; justify-content:center; color:var(--primary); font-size:0.88rem; transition:all 0.2s ease; }
+.signal-row:hover .signal-icon { background:linear-gradient(135deg,var(--primary),var(--secondary)); color:white; }
+.signal-meta { flex:1; min-width:0; }
+.signal-name { font-size:0.875rem; font-weight:700; color:var(--dark2); margin-bottom:2px; }
+.signal-desc { font-size:0.73rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.signal-weight-tag { font-size:0.65rem; font-weight:800; padding:2px 7px; border-radius:10px; background:rgba(108,99,255,0.08); color:var(--primary); border:1px solid rgba(108,99,255,0.15); margin-left:6px; flex-shrink:0; }
+.signal-bar-wrap { flex:0 0 160px; }
+.signal-bar-track { height:8px; background:var(--light); border-radius:5px; overflow:hidden; border:1px solid var(--border); }
+.signal-bar-fill  { height:100%; border-radius:5px; width:0%; transition:width 1.3s cubic-bezier(0.4,0,0.2,1); }
+.signal-pct { font-size:0.82rem; font-weight:700; font-family:'JetBrains Mono',monospace; color:var(--dark); min-width:42px; text-align:right; }
+.signal-verdict { font-size:0.7rem; font-weight:700; padding:4px 11px; border-radius:20px; white-space:nowrap; min-width:78px; text-align:center; }
+
+/* ══ TRAIT TABLE ══ */
+.trait-card { background:white; border-radius:16px; box-shadow:var(--shadow); padding:28px; margin-bottom:24px; overflow-x:auto; border:1.5px solid rgba(108,99,255,0.06); animation:fadeInUp 0.4s 0.2s ease both; }
+.compare-table { width:100%; border-collapse:collapse; font-size:0.84rem; }
+.compare-table thead tr { background:linear-gradient(135deg,#1a1040,#0f1f3d); }
+.compare-table thead th { padding:11px 16px; font-weight:700; text-align:left; font-size:0.74rem; letter-spacing:0.5px; text-transform:uppercase; color:rgba(255,255,255,0.7); border:none; background:transparent; }
+.compare-table thead th:first-child{ border-radius:8px 0 0 8px; }
+.compare-table thead th:last-child { border-radius:0 8px 8px 0; }
+.compare-table tbody td { padding:12px 16px; border-bottom:1px solid var(--border); }
+.compare-table tbody tr:last-child td { border-bottom:none; }
+.compare-table tbody tr:hover { background:rgba(108,99,255,0.02); }
+.trait-human { color:#10B981; font-weight:600; }
+.trait-ai    { color:#EF4444; font-weight:600; }
+
+/* ══ SECTION DIVIDER ══ */
+.sec-divider { display:flex; align-items:center; gap:12px; margin:28px 0 20px; font-size:0.72rem; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:var(--muted); }
+.sec-divider::before,.sec-divider::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* ══════════════════════════════════════════════
+   HYPOTHESIS TESTING — REDESIGNED FOR CLARITY
+══════════════════════════════════════════════ */
+.ht-card { background:white; border-radius:16px; box-shadow:var(--shadow); padding:32px; margin-bottom:24px; border:1.5px solid rgba(108,99,255,0.08); animation:fadeInUp 0.4s 0.25s ease both; }
+.ht-header { display:flex; align-items:center; gap:14px; margin-bottom:8px; }
+.ht-header-icon { width:46px; height:46px; border-radius:12px; flex-shrink:0; background:linear-gradient(135deg,#6C63FF,#0EA5E9); display:flex; align-items:center; justify-content:center; color:white; font-size:1.1rem; box-shadow:0 4px 14px rgba(108,99,255,0.35); }
+.ht-header h3 { font-size:1.05rem; font-weight:800; color:var(--dark); letter-spacing:-0.2px; margin:0; }
+.ht-header p  { font-size:0.79rem; color:var(--muted); margin-top:3px; }
+
+/* Plain-language intro */
+.ht-plain-intro {
+  background:#F8F7FF; border:1.5px solid rgba(108,99,255,0.12); border-radius:10px;
+  padding:14px 18px; margin-bottom:22px; font-size:0.85rem; color:#374151; line-height:1.65;
+}
+.ht-plain-intro strong { color:#4F46E5; }
+
+/* Hypotheses row — plain language */
+.ht-hyp-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px; }
+@media(max-width:580px){ .ht-hyp-row{ grid-template-columns:1fr; } }
+.ht-hyp { border-radius:10px; padding:14px 16px; font-size:0.83rem; line-height:1.65; border:1.5px solid; }
+.ht-hyp.h0 { background:rgba(16,185,129,0.04);  border-color:rgba(16,185,129,0.25); }
+.ht-hyp.h1 { background:rgba(239,68,68,0.04);   border-color:rgba(239,68,68,0.25); }
+.ht-hyp strong { display:block; margin-bottom:4px; font-size:0.7rem; text-transform:uppercase; letter-spacing:0.5px; font-weight:800; }
+.ht-hyp.h0 strong { color:#065F46; }
+.ht-hyp.h1 strong { color:#B91C1C; }
+.ht-hyp-plain { font-size:0.77rem; margin-top:6px; padding-top:6px; border-top:1px solid rgba(0,0,0,0.06); color:var(--muted); font-style:italic; }
+
+/* Verdict box */
+.ht-verdict { border-radius:12px; padding:20px 22px; margin-bottom:20px; border:2px solid; display:flex; align-items:flex-start; gap:14px; }
+.ht-verdict-emoji { font-size:1.8rem; flex-shrink:0; margin-top:1px; }
+.ht-verdict-title { font-size:0.98rem; font-weight:800; margin-bottom:5px; }
+.ht-verdict-body  { font-size:0.83rem; line-height:1.6; opacity:0.85; }
+/* Plain-language verdict explanation */
+.ht-verdict-plain { margin-top:10px; padding-top:10px; border-top:1px solid rgba(0,0,0,0.08); font-size:0.82rem; line-height:1.65; font-weight:500; }
+.ht-verdict.vred    { background:rgba(239,68,68,0.05);  border-color:rgba(239,68,68,0.3);   color:#7F1D1D; }
+.ht-verdict.vorange { background:rgba(245,158,11,0.05); border-color:rgba(245,158,11,0.3);  color:#78350F; }
+.ht-verdict.vyellow { background:rgba(234,179,8,0.05);  border-color:rgba(234,179,8,0.3);   color:#713F12; }
+.ht-verdict.vgreen  { background:rgba(16,185,129,0.05); border-color:rgba(16,185,129,0.3);  color:#064E3B; }
+
+/* CI bar */
+.ht-ci-box { background:linear-gradient(135deg,rgba(108,99,255,0.04),rgba(14,165,233,0.04)); border:1.5px solid rgba(108,99,255,0.12); border-radius:12px; padding:18px 20px; margin-bottom:20px; }
+.ht-ci-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+.ht-ci-label { font-size:0.7rem; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:0.4px; margin-bottom:4px; }
+.ht-ci-range { font-size:1rem; font-weight:800; font-family:'JetBrains Mono',monospace; color:var(--primary); }
+.ht-ci-plain-label { font-size:0.75rem; color:var(--muted); line-height:1.5; max-width:260px; }
+.ht-ci-track { width:100%; height:12px; background:var(--light); border-radius:6px; position:relative; border:1px solid var(--border); }
+.ht-ci-fill { position:absolute; top:0; height:100%; background:linear-gradient(90deg,#6C63FF,#0EA5E9); border-radius:6px; transition:left 1s ease,width 1s ease; }
+.ht-ci-dot  { position:absolute; top:-4px; width:5px; height:20px; background:var(--dark); border-radius:2px; transition:left 1s ease; }
+.ht-ci-scale { display:flex; justify-content:space-between; margin-top:6px; font-size:0.68rem; color:var(--muted); }
+
+/* Stats grid — with plain labels */
+.ht-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(148px,1fr)); gap:12px; margin-bottom:20px; }
+.ht-stat { background:linear-gradient(135deg,rgba(108,99,255,0.03),rgba(14,165,233,0.03)); border:1.5px solid rgba(108,99,255,0.1); border-radius:12px; padding:16px; text-align:center; transition:all 0.2s ease; }
+.ht-stat:hover { border-color:rgba(108,99,255,0.28); box-shadow:0 4px 16px rgba(108,99,255,0.08); }
+.ht-stat-lbl { font-size:0.68rem; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); font-weight:700; margin-bottom:4px; }
+.ht-stat-val { font-size:1.1rem; font-weight:800; font-family:'JetBrains Mono',monospace; color:var(--dark); }
+.ht-stat-sub { font-size:0.7rem; color:var(--muted); margin-top:4px; }
+.ht-stat-plain { font-size:0.68rem; color:#6C63FF; font-weight:600; margin-top:5px; line-height:1.4; }
+.sig-pill { display:inline-block; padding:3px 9px; border-radius:20px; font-size:0.68rem; font-weight:700; margin-top:5px; }
+.sig-pill.yes { background:rgba(239,68,68,0.1);  color:#B91C1C; border:1px solid rgba(239,68,68,0.2); }
+.sig-pill.no  { background:rgba(16,185,129,0.1); color:#065F46; border:1px solid rgba(16,185,129,0.2); }
+
+/* Jargon buster */
+.ht-jargon { background:#FAFAFA; border:1.5px solid var(--border); border-radius:12px; padding:18px 20px; margin-top:4px; }
+.ht-jargon-title { font-size:0.72rem; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); margin-bottom:12px; display:flex; align-items:center; gap:7px; }
+.ht-jargon-title i { color:var(--primary); }
+.jargon-row { display:flex; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); align-items:flex-start; }
+.jargon-row:last-child { border-bottom:none; padding-bottom:0; }
+.jargon-term { font-size:0.78rem; font-weight:700; color:var(--dark2); min-width:130px; flex-shrink:0; font-family:'JetBrains Mono',monospace; }
+.jargon-def { font-size:0.78rem; color:var(--muted); line-height:1.55; }
+
+/* Per-signal table */
+.ht-tbl-wrap { overflow-x:auto; margin-bottom:20px; }
+.ht-tbl { width:100%; border-collapse:collapse; font-size:0.81rem; min-width:640px; }
+.ht-tbl thead th { background:rgba(108,99,255,0.06); padding:10px 14px; font-size:0.69rem; text-transform:uppercase; letter-spacing:0.4px; color:var(--muted); font-weight:800; text-align:left; border-bottom:2px solid var(--border); white-space:nowrap; }
+.ht-tbl tbody td { padding:11px 14px; border-bottom:1px solid var(--border); }
+.ht-tbl tbody tr:last-child td { border-bottom:none; }
+.ht-tbl tbody tr:hover { background:rgba(108,99,255,0.02); }
+.mono { font-family:'JetBrains Mono',monospace; }
+.ef-large  { color:#B91C1C; font-weight:700; }
+.ef-medium { color:#D97706; font-weight:700; }
+.ef-small  { color:#5B21B6; font-weight:600; }
+.ef-neg    { color:#065F46; font-weight:600; }
+
+/* Report */
+.ht-report-lbl { font-size:0.7rem; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); margin-bottom:10px; display:flex; align-items:center; gap:7px; }
+.ht-report-lbl i { color:var(--primary); }
+.ht-pre { background:#0F172A; border-radius:10px; padding:20px 22px; font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:#94A3B8; line-height:1.9; white-space:pre-wrap; overflow-x:auto; border:1px solid rgba(255,255,255,0.06); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ai-page-header">
+  <div>
+    <h1><i class="fas fa-robot" style="font-size:1.7rem;margin-right:10px;"></i>AI Detection</h1>
+    <h2>{{ assignment.title }}</h2>
+  </div>
+  <a href="{{ url_for('teacher.view_assignment', assignment_id=assignment.id) }}" class="btn btn-secondary">
+    <i class="fas fa-arrow-left"></i> Back
+  </a>
+</div>
+
+<div class="similarity-container">
+
+  <!-- FILE SELECTOR -->
+  <div class="selector-card">
+    <div class="card-title"><i class="fas fa-file-code"></i> Select a Submission</div>
+    <div class="card-sub-text">Choose a student submission to analyze for AI-generated content.</div>
+    <div class="file-list">
+      {% for submission in submissions %}
+      <div class="file-item">
+        <input type="radio" name="selected-file" id="sub-{{ submission.id }}"
+               value="{{ submission.id }}"
+               data-filename="{{ submission.filename }}"
+               data-student="{{ submission.student.username }}">
+        <div class="fi-icon"><i class="fas fa-file-code"></i></div>
+        <label for="sub-{{ submission.id }}">
+          <span style="color:var(--primary);">{{ submission.student.username }}</span>&nbsp;—&nbsp;{{ submission.filename }}
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+    <button id="analyze-btn" disabled>
+      <i class="fas fa-microchip"></i> Run AI Detection
+    </button>
+  </div>
+
+  <div id="error-banner"></div>
+
+  <!-- LOADING -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Running forensic AI analysis…</p>
+    <div class="loading-dots"><span></span><span></span><span></span></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="result-container" style="display:none;">
+
+    <!-- ① AI PROBABILITY HERO -->
+    <div class="prob-hero" id="prob-hero">
+      <div class="prob-gauge">
+        <svg width="130" height="130" viewBox="0 0 120 120">
+          <circle class="gauge-track" cx="60" cy="60" r="55"/>
+          <circle class="gauge-fill" id="gauge-fill" cx="60" cy="60" r="55"/>
+        </svg>
+        <div class="gauge-center">
+          <div class="gauge-pct" id="gauge-pct">—</div>
+          <div class="gauge-lbl">AI Prob.</div>
+        </div>
+      </div>
+      <div class="prob-verdict">
+        <div class="prob-emoji" id="prob-emoji">—</div>
+        <div class="prob-label" id="prob-label">—</div>
+        <div class="prob-sub"   id="prob-sub">—</div>
+        <!-- Weight breakdown note -->
+        <div class="weight-note">
+          <span><span class="wdot" style="background:#EF4444;"></span>Token 35%</span>
+          <span><span class="wdot" style="background:#F59E0B;"></span>Structure 25%</span>
+          <span><span class="wdot" style="background:#6C63FF;"></span>Logic 20%</span>
+          <span><span class="wdot" style="background:#0EA5E9;"></span>Variable 12%</span>
+          <span><span class="wdot" style="background:#10B981;"></span>Comments 8%</span>
+        </div>
+      </div>
+      <div class="prob-badge">
+        <div class="risk-pill" id="risk-pill">—</div>
+        <div class="detect-method" id="detect-method"></div>
+      </div>
+    </div>
+
+    <!-- ② CHARTS -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3><i class="fas fa-chart-radar"></i> Forensic Radar</h3>
+        <canvas id="radarChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3><i class="fas fa-chart-bar"></i> Signal vs Human Baseline <span id="baseline-badge"></span></h3>
+        <canvas id="barChart"></canvas>
+      </div>
+    </div>
+
+    <!-- ③ SIGNAL BREAKDOWN -->
+    <div class="signals-card">
+      <div class="card-title"><i class="fas fa-wave-square"></i> Forensic Signal Breakdown</div>
+      <div class="card-sub-text">Signals weighted by forensic importance. Token patterns carry the highest weight (35%) because they are the most resistant to obfuscation.</div>
+
+      <div class="signal-row">
+        <div class="signal-icon"><i class="fas fa-fingerprint"></i></div>
+        <div class="signal-meta"><div class="signal-name">Token Pattern <span class="signal-weight-tag">35% weight</span></div><div class="signal-desc">Lexical overlap with AI vocabulary — highest discriminative power</div></div>
+        <div class="signal-bar-wrap"><div class="signal-bar-track"><div class="signal-bar-fill" id="bar-token"></div></div></div>
+        <div class="signal-pct" id="pct-token">—</div>
+        <div class="signal-verdict" id="lbl-token">—</div>
+      </div>
+      <div class="signal-row">
+        <div class="signal-icon"><i class="fas fa-sitemap"></i></div>
+        <div class="signal-meta"><div class="signal-name">Code Structure <span class="signal-weight-tag">25% weight</span></div><div class="signal-desc">AST nesting, block ordering, and control flow patterns</div></div>
+        <div class="signal-bar-wrap"><div class="signal-bar-track"><div class="signal-bar-fill" id="bar-structure"></div></div></div>
+        <div class="signal-pct" id="pct-structure">—</div>
+        <div class="signal-verdict" id="lbl-structure">—</div>
+      </div>
+      <div class="signal-row">
+        <div class="signal-icon"><i class="fas fa-code-branch"></i></div>
+        <div class="signal-meta"><div class="signal-name">Logic Design <span class="signal-weight-tag">20% weight</span></div><div class="signal-desc">Algorithmic optimality and problem-solving approach</div></div>
+        <div class="signal-bar-wrap"><div class="signal-bar-track"><div class="signal-bar-fill" id="bar-logic"></div></div></div>
+        <div class="signal-pct" id="pct-logic">—</div>
+        <div class="signal-verdict" id="lbl-logic">—</div>
+      </div>
+      <div class="signal-row">
+        <div class="signal-icon"><i class="fas fa-tag"></i></div>
+        <div class="signal-meta"><div class="signal-name">Variable Style <span class="signal-weight-tag">12% weight</span></div><div class="signal-desc">Naming uniformity and identifier length distribution</div></div>
+        <div class="signal-bar-wrap"><div class="signal-bar-track"><div class="signal-bar-fill" id="bar-variable"></div></div></div>
+        <div class="signal-pct" id="pct-variable">—</div>
+        <div class="signal-verdict" id="lbl-variable">—</div>
+      </div>
+      <div class="signal-row">
+        <div class="signal-icon"><i class="fas fa-comment"></i></div>
+        <div class="signal-meta"><div class="signal-name">Comment Signature <span class="signal-weight-tag">8% weight</span></div><div class="signal-desc">Density, phrasing, and formulaic placement of comments</div></div>
+        <div class="signal-bar-wrap"><div class="signal-bar-track"><div class="signal-bar-fill" id="bar-comments"></div></div></div>
+        <div class="signal-pct" id="pct-comments">—</div>
+        <div class="signal-verdict" id="lbl-comments">—</div>
+      </div>
+    </div>
+
+    <!-- ④ TRAIT TABLE -->
+    <div class="trait-card">
+      <div class="card-title"><i class="fas fa-table-columns"></i> Human vs AI Trait Comparison</div>
+      <table class="compare-table">
+        <thead><tr><th>Trait</th><th>👤 Typical Human</th><th>🤖 Typical AI</th><th>This Submission</th></tr></thead>
+        <tbody id="trait-table-body"></tbody>
+      </table>
+    </div>
+
+    <!-- ⑤ HYPOTHESIS TESTING — redesigned for clarity -->
+    <div class="sec-divider"><i class="fas fa-flask"></i> Statistical Analysis</div>
+    <div class="ht-card" id="ht-card">
+
+      <div class="ht-header">
+        <div class="ht-header-icon"><i class="fas fa-flask"></i></div>
+        <div>
+          <h3>Hypothesis Testing</h3>
+          <p>Is the observed AI similarity statistically genuine, or could it be explained by chance alone?</p>
+        </div>
+      </div>
+
+      <!-- Verdict -->
+      <div class="ht-verdict" id="ht-verdict">
+        <div class="ht-verdict-emoji" id="ht-emoji">—</div>
+        <div>
+          <div class="ht-verdict-title" id="ht-verdict-title">—</div>
+          <div class="ht-verdict-body"  id="ht-verdict-body">—</div>
+        </div>
+      </div>
+
+      <!-- CI bar with plain explanation -->
+      <div class="ht-ci-box">
+        <div class="ht-ci-header">
+          <div>
+            <div class="ht-ci-label">95% Confidence Interval — AI Probability</div>
+            <div class="ht-ci-range" id="ht-ci-range">—</div>
+        </div>
+        <div class="ht-ci-track">
+          <div class="ht-ci-fill" id="ht-ci-fill" style="left:0%;width:0%;"></div>
+          <div class="ht-ci-dot"  id="ht-ci-dot"  style="left:0%;"></div>
+        </div>
+        <div class="ht-ci-scale">
+          <span>0% (Definitely Human)</span>
+          <span>50% (Uncertain)</span>
+          <span>100% (Definitely AI)</span>
+        </div>
+      </div>
+
+      <!-- Summary chips with plain-language subtitles -->
+      <div class="ht-stats">
+        <div class="ht-stat">
+          <div class="ht-stat-lbl">Signals Flagged</div>
+          <div class="ht-stat-val" id="ht-flagged">—</div>
+          <div class="ht-stat-sub">of 5 signals</div>
+        </div>
+        <div class="ht-stat">
+          <div class="ht-stat-lbl">Large Effects</div>
+          <div class="ht-stat-val" id="ht-efx">—</div>
+          <div class="ht-stat-sub">Cohen's d ≥ 0.8</div>
+        </div>
+        <div class="ht-stat">
+          <div class="ht-stat-lbl">Overall Risk</div>
+          <div class="ht-stat-val" id="ht-risk-lbl" style="font-size:0.95rem;">—</div>
+        </div>
+        <div class="ht-stat">
+          <div class="ht-stat-lbl">Statistically Significant</div>
+          <div id="ht-zsig" style="margin-top:4px;"></div>
+          <div class="ht-stat-sub" id="ht-zp">—</div>
+        </div>
+      </div>
+
+      <!-- hidden elements kept for JS compatibility -->
+      <span id="ht-z"       style="display:none;"></span>
+      <span id="ht-flagged-hidden" style="display:none;"></span>
+      <tbody id="ht-tbody"  style="display:none;"></tbody>
+      <pre  id="ht-pre"     style="display:none;"></pre>
+    </div>
+
+  </div><!-- /result-container -->
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+  document.querySelectorAll('input[type="radio"]').forEach(r =>
+    r.addEventListener('change', () => { document.getElementById('analyze-btn').disabled = false; })
+  );
+
+  let radarInst = null, barInst = null;
+
+  /* ── DIFFICULTY BASELINES ── */
+  const DIFFICULTY = '{{ assignment.difficulty or "medium" }}';
+  const BASELINES = {
+    easy:   { arr:[60,58,50,55,42], sd:[8,7,9,8,10], label:'Easy',   barBg:'rgba(16,185,129,0.22)', barBorder:'#10B981', radarBg:'rgba(16,185,129,0.08)', radarBorder:'rgba(16,185,129,0.6)', badgeBg:'rgba(16,185,129,0.1)',  badgeColor:'#059669', badgeBorder:'rgba(16,185,129,0.25)' },
+    medium: { arr:[48,38,46,36,32], sd:[9,8,10,9,11], label:'Medium', barBg:'rgba(108,99,255,0.18)', barBorder:'#6C63FF', radarBg:'rgba(108,99,255,0.07)', radarBorder:'rgba(108,99,255,0.55)',badgeBg:'rgba(108,99,255,0.1)', badgeColor:'#5B21B6', badgeBorder:'rgba(108,99,255,0.25)' },
+    hard:   { arr:[38,22,42,25,28], sd:[10,9,11,8,10], label:'Hard',  barBg:'rgba(239,68,68,0.15)',  barBorder:'#EF4444', radarBg:'rgba(239,68,68,0.06)',  radarBorder:'rgba(239,68,68,0.5)',  badgeBg:'rgba(239,68,68,0.1)',   badgeColor:'#DC2626', badgeBorder:'rgba(239,68,68,0.25)' },
+  };
+  const BL = BASELINES[DIFFICULTY] || BASELINES.medium;
+
+  /* ── SIGNAL CONFIG: name, weight, key ── */
+  const SIGNALS = [
+    { key:'token',     name:'Token Pattern',     weight:0.35, bv:BL.arr[0], sd:BL.sd[0] },
+    { key:'structure', name:'Code Structure',    weight:0.25, bv:BL.arr[1], sd:BL.sd[1] },
+    { key:'logic',     name:'Logic Design',      weight:0.20, bv:BL.arr[3], sd:BL.sd[3] },
+    { key:'variable',  name:'Variable Style',    weight:0.12, bv:BL.arr[2], sd:BL.sd[2] },
+    { key:'comments',  name:'Comment Signature', weight:0.08, bv:BL.arr[4], sd:BL.sd[4] },
+  ];
+  const BL_ORDERED = [BL.arr[0],BL.arr[1],BL.arr[2],BL.arr[3],BL.arr[4]];
+
+  const badge = document.getElementById('baseline-badge');
+  if (badge) {
+    badge.textContent = BL.label + ' Baseline';
+    badge.style.cssText = `background:${BL.badgeBg};color:${BL.badgeColor};border:1px solid ${BL.badgeBorder};font-size:0.68rem;font-weight:700;padding:3px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:0.4px;`;
+  }
+
+  const toNum = v => parseFloat(String(v).replace('%','')) || 0;
+
+  function recalcProbability(f) {
+    const tok  = toNum(f?.token_similarity);
+    const str  = toNum(f?.structure_similarity);
+    const varN = toNum(f?.variable_naming);
+    const lgc  = toNum(f?.logic_flow);
+    const cmt  = toNum(f?.comments);
+
+    // z-score each signal against its baseline SD
+    const zScore = (val, base, sd) => (val - base) / Math.max(1, sd);
+
+    const weightedZ =
+      zScore(tok,  BL.arr[0], BL.sd[0]) * 0.35 +
+      zScore(str,  BL.arr[1], BL.sd[1]) * 0.25 +
+      zScore(lgc,  BL.arr[3], BL.sd[3]) * 0.20 +
+      zScore(varN, BL.arr[2], BL.sd[2]) * 0.12 +
+      zScore(cmt,  BL.arr[4], BL.sd[4]) * 0.08;
+
+    // Sigmoid centred at z=0.5 (slightly above baseline = already suspicious)
+    // steepness=5 gives a smooth but responsive curve
+    const prob = 1 / (1 + Math.exp(-5 * (weightedZ - 0.5)));
+    return Math.max(0.02, Math.min(0.98, prob));
+  }
+
+  const qualLabel = (n, bv) => {
+    const ex = n - bv;
+    if (ex>40) return { label:'Very Strong', badge:'#FEE2E2', text:'#B91C1C' };
+    if (ex>25) return { label:'Strong',      badge:'#FEF3C7', text:'#B45309' };
+    if (ex>10) return { label:'Moderate',    badge:'#EDE9FE', text:'#5B21B6' };
+    if (ex> 0) return { label:'Weak',        badge:'#E0F2FE', text:'#0369A1' };
+    return             { label:'Minimal',    badge:'#D1FAE5', text:'#065F46' };
+  };
+
+  const barColor = (n, bv) => {
+    const ex = n - bv;
+    if (ex>40) return 'linear-gradient(90deg,#F59E0B,#EF4444)';
+    if (ex>25) return 'linear-gradient(90deg,#F97316,#F59E0B)';
+    if (ex>10) return 'linear-gradient(90deg,#6C63FF,#818CF8)';
+    if (ex> 0) return 'linear-gradient(90deg,#0EA5E9,#38BDF8)';
+    return            'linear-gradient(90deg,#10B981,#34D399)';
+  };
+
+  const verdictCfg = p => {
+    if (p>=0.85) return { emoji:'🤖', label:'Almost Certainly AI-Generated',  sub:'Multiple strong forensic signals point to AI authorship.',           risk:'Critical Risk', cls:'risk-critical', gc:'critical', pc:'critical' };
+    if (p>=0.65) return { emoji:'🤖', label:'Likely AI-Generated',            sub:'Several signals suggest AI involvement. Manual review recommended.', risk:'High Risk',     cls:'risk-high',     gc:'high',     pc:'high' };
+    if (p>=0.45) return { emoji:'🤷', label:'Uncertain — Could Be Either',    sub:'Mixed signals. Authorship cannot be determined with confidence.',    risk:'Medium Risk',   cls:'risk-medium',   gc:'medium',   pc:'medium' };
+    if (p>=0.25) return { emoji:'👤', label:'Likely Human-Written',           sub:'Most signals suggest human authorship.',                             risk:'Low Risk',      cls:'risk-low',      gc:'low',      pc:'low' };
+    return               { emoji:'👤', label:'Almost Certainly Human-Written', sub:'Strong indicators of authentic student-written code.',               risk:'Very Low Risk', cls:'risk-low',      gc:'low',      pc:'low' };
+  };
+
+  const traitRows = (f, prob) => {
+    const t=toNum(f?.token_similarity), s=toNum(f?.structure_similarity),
+          v=toNum(f?.variable_naming),  l=toNum(f?.logic_flow), c=toNum(f?.comments);
+    const fl=(val,bv)=>(val>bv+15)?`<span class="trait-ai">⚠ AI-like</span>`:`<span class="trait-human">✓ Human-like</span>`;
+    return [
+      ['Token Patterns','Varied, idiosyncratic','Predictable, repetitive',fl(t,BL.arr[0])],
+      ['Code Structure','Uneven, exploratory','Perfect nesting, textbook',fl(s,BL.arr[1])],
+      ['Variable Names','Short, contextual, quirky','Long, descriptive, uniform',fl(v,BL.arr[2])],
+      ['Control Flow','Pragmatic shortcuts','Optimal, over-engineered',fl(l,BL.arr[3])],
+      ['Comment Style','Sparse, informal, typos','Verbose, polished, formulaic',fl(c,BL.arr[4])],
+    ];
+  };
+
+  function normCDF(z) {
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
+    const p = 1 - (1/Math.sqrt(2*Math.PI)) * Math.exp(-0.5*z*z) *
+      (0.319381530*t - 0.356563782*t*t + 1.781477937*t*t*t
+       - 1.821255978*t*t*t*t + 1.330274429*t*t*t*t*t);
+    return z >= 0 ? p : 1 - p;
+  }
+  function pval(z) { return Math.min(0.999, 2*(1-normCDF(Math.abs(z)))); }
+  function fmt(v,d=3) { return v.toFixed(d); }
+  const fmtP = p => p < 0.001 ? '< 0.001' : p < 0.01 ? p.toFixed(4) : p.toFixed(3);
+
+  function computeHT(f, prob) {
+    const vals = {
+      token:     toNum(f?.token_similarity),
+      structure: toNum(f?.structure_similarity),
+      logic:     toNum(f?.logic_flow),
+      variable:  toNum(f?.variable_naming),
+      comments:  toNum(f?.comments),
+    };
+
+    const BONF_ALPHA = 0.05 / 5;
+
+    let weightedZ = 0, nSig = 0, nLarge = 0;
+    const rows = [];
+
+    SIGNALS.forEach(sig => {
+      const obs    = vals[sig.key];
+      const z      = (obs - sig.bv) / sig.sd;
+      const p      = pval(z);
+      const d      = z;
+      const isSig  = p < BONF_ALPHA && z > 0;
+      const mag    = Math.abs(d) >= 0.8 ? 'Large' : Math.abs(d) >= 0.5 ? 'Medium' : Math.abs(d) >= 0.2 ? 'Small' : 'Negligible';
+      const excess = obs - sig.bv;
+
+      weightedZ += sig.weight * z;
+      if (isSig)             nSig++;
+      if (Math.abs(d)>=0.8)  nLarge++;
+
+      rows.push({ sig, obs, z:fmt(z,2), p:fmtP(p), d:fmt(d,2), isSig, mag, excess:excess.toFixed(1), bv:sig.bv, sd:sig.sd });
+    });
+
+    const overallP    = pval(weightedZ);
+    const isSigOv     = overallP < 0.05 && weightedZ > 0;
+    const se          = 0.08;
+    const ciLow       = Math.max(0, prob - 1.96*se);
+    const ciHigh      = Math.min(1, prob + 1.96*se);
+
+    let vClass, vEmoji, vTitle, vBody, vPlain;
+    if (weightedZ > 2.5 && nSig >= 3) {
+      vClass='vred';    vEmoji='🚨';
+      vTitle='REJECT H₀ — Difference is statistically genuine';
+      vBody =`The weighted z-score of ${fmt(weightedZ,2)} (p = ${fmtP(overallP)}) provides strong statistical evidence against H₀. ${nSig} of 5 signals are individually significant after Bonferroni correction. The probability that this pattern arose by chance is extremely low.`;
+      vPlain=`✅ Bottom line: The numbers are too unusual to be a coincidence. This submission has ${nSig} signals that stand out well beyond what normal student code looks like. This warrants a closer look or a conversation with the student.`;
+    } else if (weightedZ > 1.5 && nSig >= 2) {
+      vClass='vorange'; vEmoji='⚠️';
+      vTitle='WEAK REJECT H₀ — Evidence leans toward AI involvement';
+      vBody =`The weighted z-score of ${fmt(weightedZ,2)} (p = ${fmtP(overallP)}) suggests the pattern exceeds what chance would predict, though evidence is moderate. ${nSig} signal(s) are individually significant. Manual review is recommended.`;
+      vPlain=`⚠️ Bottom line: There are some unusual patterns, but not enough to be certain. Think of it as a "yellow flag" — worth reviewing the code manually, but not a definitive verdict. Consider having a brief conversation with the student.`;
+    } else if (Math.abs(weightedZ) <= 1.5) {
+      vClass='vyellow'; vEmoji='🔍';
+      vTitle='INCONCLUSIVE — Signals are ambiguous';
+      vBody =`The weighted z-score of ${fmt(weightedZ,2)} (p = ${fmtP(overallP)}) does not reach statistical significance in either direction. The code falls in an uncertain zone — it cannot be confidently attributed to either human or AI authorship on statistical grounds alone.`;
+      vPlain=`🔍 Bottom line: The statistics can't make up their mind. This code sits in a grey zone — not clearly human, not clearly AI. On its own, this result is not enough evidence to take action. Look at the signals above for more context.`;
+    } else {
+      vClass='vgreen';  vEmoji='✅';
+      vTitle='FAIL TO REJECT H₀ — Consistent with human authorship';
+      vBody =`The weighted z-score of ${fmt(weightedZ,2)} (p = ${fmtP(overallP)}) gives no statistically significant reason to suspect AI authorship. Signal values are within the expected human range for a ${DIFFICULTY}-difficulty assignment.`;
+      vPlain=`✅ Bottom line: Nothing suspicious here. The code patterns look normal for a student working on a ${DIFFICULTY}-difficulty assignment. No action needed based on this analysis.`;
+    }
+
+    /* Plain-language chip subtitles */
+    const flaggedPlain = nSig === 0 ? 'No signals were unusual enough to flag' :
+                         nSig === 1 ? '1 signal crossed the suspicion threshold' :
+                         `${nSig} signals crossed the suspicion threshold`;
+    const efxPlain = nLarge === 0 ? 'No signals stand out strongly' :
+                     nLarge === 1 ? '1 signal is notably above normal' :
+                     `${nLarge} signals are notably above normal`;
+
+    const pNum = parseFloat(fmtP(overallP).replace('< ',''));
+    const sigPlain = isSigOv
+      ? `p < 0.05 — the result is unlikely to be random chance`
+      : `p = ${fmtP(overallP)} — this result could easily occur by chance`;
+
+    const pExplain = `The p-value is ${fmtP(overallP)}. This means there's a ${Math.round(parseFloat(fmtP(overallP).replace('< ','')) * 100)}% chance a normal human student would produce these patterns. ${overallP > 0.05 ? 'That\'s not suspicious at all — we need p < 5% to raise a flag.' : 'That\'s low enough to be suspicious (we need p < 5%).'}`;
+    const zExplain = `The z-score is ${fmt(weightedZ,2)}. This means the overall pattern is ${Math.abs(parseFloat(fmt(weightedZ,2))).toFixed(1)} standard deviations ${weightedZ > 0 ? 'above' : 'below'} the average for a human student. ${Math.abs(weightedZ) < 1.5 ? 'Basically indistinguishable from normal.' : Math.abs(weightedZ) < 2.5 ? 'Somewhat unusual, but not extreme.' : 'This is quite far from normal.'}`;
+    const ciExplain = `We're 95% confident the true AI probability is between ${(ciLow*100).toFixed(1)}% and ${(ciHigh*100).toFixed(1)}%. ${(ciHigh - ciLow) > 0.3 ? 'The wide range reflects genuine uncertainty — the data doesn\'t tell a clear story.' : 'The narrow range means we have a reasonably precise estimate.'}`;
+
+    const vcfg = verdictCfg(prob);
+    const riskPlain = vcfg.risk === 'Very Low Risk' || vcfg.risk === 'Low Risk'
+      ? 'Low chance of AI involvement'
+      : vcfg.risk === 'Medium Risk' ? 'Uncertain — could go either way'
+      : 'High chance of AI involvement';
+
+    return { rows, weightedZ:fmt(weightedZ,2), overallP:fmtP(overallP), isSigOv, nSig, nLarge, vClass, vEmoji, vTitle, vBody, vPlain, ciLow, ciHigh, flaggedPlain, efxPlain, sigPlain, riskPlain, pExplain, zExplain, ciExplain, BONF_ALPHA };
+  }
+
+  function renderHT(ht, prob) {
+    /* Verdict */
+    const vbox = document.getElementById('ht-verdict');
+    vbox.className = 'ht-verdict ' + ht.vClass;
+    document.getElementById('ht-emoji').textContent        = ht.vEmoji;
+    document.getElementById('ht-verdict-title').textContent = ht.vTitle;
+    document.getElementById('ht-verdict-body').textContent  = ht.vBody;
+
+    /* CI bar */
+    document.getElementById('ht-ci-range').textContent =
+      `[ ${(ht.ciLow*100).toFixed(1)}%  —  ${(ht.ciHigh*100).toFixed(1)}% ]   (point estimate: ${(prob*100).toFixed(1)}%)`;
+    setTimeout(() => {
+      document.getElementById('ht-ci-fill').style.left  = (ht.ciLow*100)+'%';
+      document.getElementById('ht-ci-fill').style.width = ((ht.ciHigh-ht.ciLow)*100)+'%';
+      document.getElementById('ht-ci-dot').style.left   = (prob*100)+'%';
+    }, 300);
+
+    /* Summary chips */
+    document.getElementById('ht-flagged').textContent  = ht.nSig;
+    document.getElementById('ht-efx').textContent      = ht.nLarge;
+    const vcfg = verdictCfg(prob);
+    document.getElementById('ht-risk-lbl').textContent = vcfg.risk;
+    document.getElementById('ht-zsig').innerHTML = `<span class="sig-pill ${ht.isSigOv?'yes':'no'}">${ht.isSigOv?'✓ Yes':'✗ No'}</span>`;
+    document.getElementById('ht-zp').textContent = 'p = ' + ht.overallP;
+
+
+  }
+
+  /* ── MAIN CLICK HANDLER ── */
+  document.getElementById('analyze-btn').addEventListener('click', () => {
+    const sel = document.querySelector('input[name="selected-file"]:checked');
+    if (!sel) { alert('Please select a submission first.'); return; }
+
+    const eb = document.getElementById('error-banner');
+    eb.style.display = 'none';
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('result-container').style.display = 'none';
+
+    fetch(`/api/get_submission_file/${sel.value}`)
+      .then(r => {
+        if (!r.ok) throw new Error(`Could not load file (HTTP ${r.status})`);
+        return r.blob();
+      })
+      .then(blob => {
+        const fd = new FormData();
+        fd.append('file', blob, sel.dataset.filename);
+        fd.append('assignment_id', '{{ assignment.id }}');
+        return fetch('/api/ai-detection', { method:'POST', body:fd });
+      })
+      .then(r => r.json())
+      .then(data => {
+        document.getElementById('loading').style.display = 'none';
+
+        if (data.error) {
+          eb.textContent = '⚠ ' + data.error;
+          eb.style.display = 'block';
+          return;
+        }
+
+        document.getElementById('result-container').style.display = 'block';
+
+        const prob = recalcProbability(data.features);
+        const pct  = Math.round(prob * 100);
+        const vc   = verdictCfg(prob);
+
+        /* Hero */
+        document.getElementById('prob-hero').className = 'prob-hero ' + vc.cls;
+        const fill = document.getElementById('gauge-fill');
+        fill.className = 'gauge-fill ' + vc.gc;
+        setTimeout(() => { fill.style.strokeDashoffset = 345 * (1 - prob); }, 100);
+        document.getElementById('gauge-pct').textContent = pct + '%';
+        document.getElementById('prob-emoji').textContent = vc.emoji;
+        document.getElementById('prob-label').textContent = vc.label;
+        document.getElementById('prob-sub').textContent   = vc.sub;
+        const pill = document.getElementById('risk-pill');
+        pill.textContent = vc.risk; pill.className = 'risk-pill ' + vc.pc;
+        if (data.detection_method) {
+          document.getElementById('detect-method').textContent = 'Method: ' + data.detection_method.replace(/_/g,' ');
+        }
+
+        /* Baseline badge */
+        const badge = document.getElementById('baseline-badge');
+        badge.textContent = BL.label + ' Baseline';
+        badge.style.cssText = `background:${BL.badgeBg};color:${BL.badgeColor};border:1px solid ${BL.badgeBorder};font-size:0.68rem;font-weight:700;padding:3px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:0.4px;`;
+
+        /* Signals */
+        const uiOrder = [
+          {key:'token',     raw:data.features?.token_similarity,    bv:BL.arr[0]},
+          {key:'structure', raw:data.features?.structure_similarity, bv:BL.arr[1]},
+          {key:'variable',  raw:data.features?.variable_naming,      bv:BL.arr[2]},
+          {key:'logic',     raw:data.features?.logic_flow,           bv:BL.arr[3]},
+          {key:'comments',  raw:data.features?.comments,             bv:BL.arr[4]},
+        ];
+        const rv=[], bv_arr=[];
+        uiOrder.forEach(({key,raw,bv}) => {
+          const n=toNum(raw), cfg=qualLabel(n,bv);
+          const bar=document.getElementById(`bar-${key}`);
+          bar.style.background=barColor(n,bv);
+          setTimeout(()=>{ bar.style.width=n+'%'; },80);
+          document.getElementById(`pct-${key}`).textContent=n+'%';
+          const lbl=document.getElementById(`lbl-${key}`);
+          lbl.textContent=cfg.label; lbl.style.background=cfg.badge; lbl.style.color=cfg.text;
+          rv.push(n); bv_arr.push(n);
+        });
+
+        /* Radar */
+        if (radarInst) radarInst.destroy();
+        radarInst = new Chart(document.getElementById('radarChart'), {
+          type:'radar',
+          data:{labels:['Token','Structure','Variable','Logic','Comments'],datasets:[
+            {label:'This Code',data:rv,backgroundColor:'rgba(239,68,68,0.12)',borderColor:'rgba(239,68,68,0.8)',borderWidth:2.5,pointBackgroundColor:'#EF4444',pointBorderColor:'white',pointBorderWidth:2,pointRadius:5},
+            {label:`Human Baseline (${BL.label})`,data:BL_ORDERED,backgroundColor:BL.radarBg,borderColor:BL.radarBorder,borderWidth:2,borderDash:[5,5],pointBackgroundColor:BL.barBorder,pointBorderColor:'white',pointBorderWidth:1.5,pointRadius:4}
+          ]},
+          options:{animation:{duration:1000},plugins:{legend:{display:true,position:'bottom',labels:{font:{family:'Space Grotesk',size:11},padding:14}}},scales:{r:{beginAtZero:true,max:100,ticks:{stepSize:25,display:false},pointLabels:{font:{family:'Space Grotesk',size:11,weight:'600'}},grid:{color:'#E2E8F0'},angleLines:{color:'#E2E8F0'}}}}
+        });
+
+        /* Bar */
+        if (barInst) barInst.destroy();
+        barInst = new Chart(document.getElementById('barChart'), {
+          type:'bar',
+          data:{labels:['Token','Structure','Variable','Logic','Comments'],datasets:[
+            {label:'This Submission',data:bv_arr,backgroundColor:bv_arr.map((n,i)=>{const ex=n-BL_ORDERED[i];return ex>40?'rgba(239,68,68,0.8)':ex>25?'rgba(245,158,11,0.8)':ex>10?'rgba(108,99,255,0.75)':'rgba(16,185,129,0.75)';}),borderRadius:6,borderSkipped:false},
+            {label:`Human Baseline (${BL.label})`,data:BL_ORDERED,backgroundColor:BL.barBg,borderColor:BL.barBorder,borderWidth:1.5,borderRadius:6,borderSkipped:false}
+          ]},
+          options:{indexAxis:'y',animation:{duration:900},plugins:{legend:{display:true,position:'bottom',labels:{font:{family:'Space Grotesk',size:11},padding:14}},tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.x}/100`}}},scales:{x:{beginAtZero:true,max:100,grid:{color:'#F1F5F9'},ticks:{font:{family:'JetBrains Mono',size:10}}},y:{ticks:{font:{family:'Space Grotesk',size:11,weight:'600'}}}}}
+        });
+
+        /* Trait table */
+        document.getElementById('trait-table-body').innerHTML = traitRows(data.features, prob)
+          .map(([t,h,a,r])=>`<tr><td style="font-weight:600;color:var(--dark2);">${t}</td><td class="trait-human">${h}</td><td class="trait-ai">${a}</td><td>${r}</td></tr>`)
+          .join('');
+
+        /* Hypothesis Testing */
+        const ht = computeHT(data.features, prob);
+        renderHT(ht, prob);
+      })
+      .catch(err => {
+        document.getElementById('loading').style.display = 'none';
+        console.error('AI Detection error:', err);
+        const eb = document.getElementById('error-banner');
+        eb.textContent = '⚠ ' + err.message;
+        eb.style.display = 'block';
+      });
+  });
+});
+</script>
+{% endblock %}

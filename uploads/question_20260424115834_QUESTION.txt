@@ -1,0 +1,19 @@
+Write a C++ program for Student Management System that performs:
+Add student record
+Display all students
+Search student by roll number
+Update student details
+Delete student record
+Calculate average marks
+Save records in file
+Load records from file
+Each student has:
+Roll Number
+Name
+Age
+Marks in 3 subjects
+Use:
+Class
+Array / Vector
+Functions
+File Handling

@@ -1,0 +1,27 @@
+The Problem: "The Alchemist's Labyrinth"
+You are trapped in a 2D grid labyrinth of size M×N. You start at the top-left corner (0, 0) and need to reach the bottom-right corner (M-1, N-1).
+
+The Constraints:
+
+Walls & Paths: 0 represents an open path, and 1 represents a stone wall.
+
+The Magic Pickaxe: You possess a magical pickaxe that allows you to break through up to K walls.
+
+The Gravity Well: Some cells contain a "Gravity Well" (represented by the character G). When you step on a G, your pickaxe is instantly recharged back to its full capacity K, but you are slowed down—moving from a G cell to any adjacent cell takes 2 minutes instead of the usual 1 minute.
+
+Movement: You can move Up, Down, Left, or Right.
+
+Your Goal:
+
+Write a function min_time_to_exit(grid, k) that returns the minimum time in minutes to reach the exit. If it is impossible to reach the exit, return -1.
+
+Example Input:
+
+Python
+grid = [
+    [0, 1, 0, 0],
+    [0, 1, 'G', 0],
+    [0, 1, 1, 1],
+    [0, 0, 0, 0]
+]
+k = 1

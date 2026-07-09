@@ -1,0 +1,1 @@
+You are given an undirected graph with N vertices (numbered 0 to N-1) and M edges. Your task is to determine whether the graph contains at least one cycle.

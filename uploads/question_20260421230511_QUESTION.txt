@@ -1,0 +1,44 @@
+
+Consider binary trees where each node has at most two children, and each node is labeled with either 0 or 1.
+
+In one operation, you can flip all the labels on any simple path that passes through the root. Flipping a label means changing 0 to 1 and 1 to 0. Note that a path of length 1 containing only the root is also allowed.
+
+The cost of such a binary tree is defined as the minimum number of operations required to make all labels in the tree equal to 0.
+
+Given two integers 𝑛 and 𝑘, count the number of distinct labeled binary trees with exactly 𝑛 nodes and cost exactly 𝑘. Since the answer can be very large, output it modulo 109+7.
+
+Two binary trees are considered distinct if they have different structures, or if they have the same structure but differ in at least one node's label.
+
+Input
+Each test contains multiple test cases. The first line contains the number of test cases 𝑡 (1≤𝑡≤104). The description of the test cases follows.
+
+The only line of each test case contains two integers 𝑛 and 𝑘 (1≤𝑛≤106, 0≤𝑘≤𝑛).
+
+It is guaranteed that the sum of 𝑛 over all test cases does not exceed 106.
+
+Output
+For each test case, output a single integer on a new line — the number of labeled binary trees with 𝑛 nodes and cost 𝑘, modulo 109+7.
+
+Example
+inputCopy
+6
+2 0
+2 1
+1 1
+7 6
+69 67
+314159 42
+outputCopy
+2
+4
+1
+2016
+382216284
+559671824
+Note
+In the first test case, we have 𝑛=2 and 𝑘=0. There are two possible trees—a root with a left child and a root with a right child. Since we need a cost of 0, all nodes must be labeled 0. Thus, the answer is 2.
+
+In the second test case, 𝑛=2 and 𝑘=1. There are 4 such trees. The valid labeled trees are shown in the figure below:
+
+
+In the third test case, 𝑛=1 and 𝑘=1. There is only one tree—a single root node with label 1. Thus, the answer is 1.

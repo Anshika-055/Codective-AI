@@ -1,0 +1,702 @@
+{% extends "base.html" %}
+
+{% block title %}Student Similarity — {{ assignment.title }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}">
+<style>
+/* ══════════════════════════════════════════
+   STUDENT SIMILARITY — REDESIGN
+══════════════════════════════════════════ */
+
+/* ─── SUMMARY BANNER ─── */
+.summary-banner {
+    background: linear-gradient(135deg, #1a1040 0%, #0f1f3d 100%);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 20px;
+    position: relative;
+    overflow: hidden;
+    animation: scaleIn 0.45s ease both;
+}
+.summary-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(ellipse at 20% 50%, rgba(108,99,255,0.3) 0%, transparent 55%),
+        radial-gradient(ellipse at 80% 30%, rgba(14,165,233,0.2) 0%, transparent 50%);
+    pointer-events: none;
+}
+.summary-stat {
+    text-align: center;
+    position: relative;
+    z-index: 1;
+}
+.summary-stat .s-num {
+    font-size: 2rem;
+    font-weight: 700;
+    color: white;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: -1px;
+    display: block;
+}
+.summary-stat .s-lbl {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: rgba(255,255,255,0.45);
+    font-weight: 600;
+    margin-top: 4px;
+    display: block;
+}
+.summary-divider {
+    width: 1px;
+    background: rgba(255,255,255,0.08);
+    align-self: stretch;
+}
+
+/* ─── HEAT MAP ─── */
+.heatmap-card {
+    background: white;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 28px;
+    margin-bottom: 24px;
+    border: 1px solid rgba(108,99,255,0.06);
+    animation: fadeInUp 0.5s ease both;
+    overflow-x: auto;
+}
+.heatmap-card h3 {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.heatmap-card h3 i { color: var(--primary); }
+.heatmap-note { font-size: 0.78rem; color: var(--muted); margin-bottom: 20px; }
+
+.hm-table { border-collapse: collapse; width: 100%; font-size: 0.78rem; }
+.hm-table th, .hm-table td { padding: 10px 12px; text-align: center; }
+.hm-table th {
+    background: transparent;
+    font-weight: 700;
+    color: var(--dark2);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid var(--border);
+}
+.hm-table td { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; font-weight: 700; border: 1px solid #F1F5F9; border-radius: 6px; transition: transform 0.15s; }
+.hm-table td:hover { transform: scale(1.08); z-index: 2; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+.hm-table .row-label { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 0.8rem; color: var(--dark2); text-align: left; background: transparent; border: none; white-space: nowrap; }
+.hm-self { background: #F8FAFC !important; color: var(--muted) !important; font-weight: 400 !important; }
+
+/* ─── PAIR CARDS ─── */
+.pairs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.pair-card {
+    background: white;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    border: 1.5px solid var(--border);
+    transition: var(--transition);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    animation: fadeInUp 0.4s ease both;
+}
+.pair-card:hover { box-shadow: var(--shadow-lg); transform: translateY(-4px); border-color: var(--primary-light); }
+.pair-card.flagged { border-color: rgba(239,68,68,0.35); }
+.pair-card.flagged::before {
+    content: '⚠ Flagged';
+    position: absolute;
+    top: 10px; right: 10px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    background: rgba(239,68,68,0.1);
+    color: #DC2626;
+    padding: 3px 8px;
+    border-radius: 20px;
+    border: 1px solid rgba(239,68,68,0.2);
+}
+
+.pair-names {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+.pair-name-chip {
+    background: var(--light);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--dark2);
+}
+.pair-vs { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+
+.pair-score-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.pair-score-big {
+    font-size: 2rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: -1px;
+    line-height: 1;
+}
+.pair-score-track {
+    flex: 1;
+    height: 8px;
+    background: var(--light);
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+}
+.pair-score-fill {
+    height: 100%;
+    border-radius: 4px;
+    width: 0%;
+    transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
+}
+
+.pair-breakdown {
+    display: none;
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+}
+.pair-card.expanded .pair-breakdown { display: block; }
+.breakdown-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 0.78rem;
+}
+.breakdown-label { width: 72px; color: var(--muted); font-weight: 600; flex-shrink: 0; }
+.breakdown-bar { flex: 1; height: 5px; background: var(--light); border-radius: 3px; overflow: hidden; }
+.breakdown-fill { height: 100%; border-radius: 3px; width: 0%; transition: width 1s ease; }
+.breakdown-val { width: 36px; text-align: right; font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--dark2); }
+
+/* ─── CLUSTER CHART ─── */
+.cluster-card {
+    background: white;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 28px;
+    margin-bottom: 24px;
+    border: 1px solid rgba(108,99,255,0.06);
+    animation: fadeInUp 0.5s 0.1s ease both;
+}
+.cluster-card h3 {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.cluster-card h3 i { color: var(--primary); }
+.cluster-note { font-size: 0.78rem; color: var(--muted); margin-bottom: 18px; }
+
+/* ─── LEADERBOARD ─── */
+.leaderboard-card {
+    background: white;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 28px;
+    margin-bottom: 24px;
+    border: 1px solid rgba(108,99,255,0.06);
+    animation: fadeInUp 0.5s 0.15s ease both;
+}
+.leaderboard-card h3 {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.leaderboard-card h3 i { color: var(--primary); }
+
+.lb-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    animation: slideInLeft 0.4s ease both;
+}
+.lb-row:last-child { border-bottom: none; }
+.lb-rank {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; font-weight: 700;
+    flex-shrink: 0;
+}
+.lb-rank.rank-1 { background: linear-gradient(135deg,#F59E0B,#FBBF24); color: white; box-shadow: 0 3px 10px rgba(245,158,11,0.4); }
+.lb-rank.rank-2 { background: linear-gradient(135deg,#94A3B8,#CBD5E1); color: white; }
+.lb-rank.rank-3 { background: linear-gradient(135deg,#CD7F32,#D97706); color: white; }
+.lb-rank.rank-n { background: var(--light); color: var(--muted); border: 1.5px solid var(--border); }
+
+.lb-name { flex: 1; font-weight: 700; color: var(--dark2); font-size: 0.9rem; }
+.lb-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+/* ─── CHARTS ─── */
+.charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+@media(max-width:700px){ .charts-grid{ grid-template-columns:1fr; } }
+
+.chart-card {
+    background: white;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 24px;
+    border: 1px solid rgba(108,99,255,0.06);
+    animation: fadeInUp 0.5s ease both;
+}
+.chart-card h3 {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.chart-card h3 i { color: var(--primary); }
+
+canvas { max-height: 260px; }
+
+/* ─── LEGEND ─── */
+.legend-row {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+.legend-item { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; font-weight: 600; color: var(--dark2); }
+.legend-dot  { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="similarity-header">
+    <div>
+        <h1><i class="fas fa-users" style="margin-right:10px;"></i>Student Similarity</h1>
+        <h2>{{ assignment.title }}</h2>
+    </div>
+    <a href="{{ url_for('teacher.view_assignment', assignment_id=assignment.id) }}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Back
+    </a>
+</div>
+
+<div class="similarity-container">
+{% if submissions %}
+
+    <!-- File Selector -->
+    <div class="file-select-container">
+        <h3><i class="fas fa-users" style="color:var(--primary);margin-right:8px;"></i>Select Submissions to Compare</h3>
+        <p>Select at least two submissions to run pairwise similarity analysis.</p>
+        <div class="file-list">
+            {% for submission in submissions %}
+                <div class="file-item">
+                    <input type="checkbox" id="file-{{ submission.id }}"
+                           value="{{ submission.id }}"
+                           data-filename="{{ submission.filename }}">
+                    <label for="file-{{ submission.id }}">{{ submission.student.username }} — {{ submission.filename }}</label>
+                </div>
+            {% endfor %}
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px;">
+            <button id="analyze-btn" class="btn" disabled>
+                <i class="fas fa-magnifying-glass-chart"></i> Analyze Similarity
+            </button>
+            <button id="select-all-btn" class="btn btn-secondary" type="button">
+                <i class="fas fa-check-double"></i> Select All
+            </button>
+        </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading" id="loading" style="display:none;">
+        <div class="spinner"></div>
+        <p>Analyzing code similarity across all pairs…</p>
+        <div class="loading-dots"><span></span><span></span><span></span></div>
+    </div>
+
+    <!-- Results -->
+    <div id="result-container" style="display:none;">
+
+        <!-- ① SUMMARY BANNER -->
+        <div class="summary-banner">
+            <div class="summary-stat">
+                <span class="s-num" id="sum-pairs">—</span>
+                <span class="s-lbl">Pairs Compared</span>
+            </div>
+            <div class="summary-stat">
+                <span class="s-num" id="sum-avg">—</span>
+                <span class="s-lbl">Avg Similarity</span>
+            </div>
+            <div class="summary-stat">
+                <span class="s-num" id="sum-flagged">—</span>
+                <span class="s-lbl">Flagged Pairs</span>
+            </div>
+            <div class="summary-stat">
+                <span class="s-num" id="sum-max">—</span>
+                <span class="s-lbl">Highest Match</span>
+            </div>
+        </div>
+
+        <!-- ② SIMILARITY HEAT MAP -->
+        <div class="heatmap-card">
+            <h3><i class="fas fa-table-cells"></i> Similarity Heat Map</h3>
+            <p class="heatmap-note">Cell color indicates similarity between each student pair. Hover to highlight.</p>
+            <table class="hm-table" id="heatmap-table"></table>
+        </div>
+
+        <!-- ③ CHARTS ROW -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3><i class="fas fa-chart-bar"></i> Pairwise Similarity</h3>
+                <canvas id="pairwise-bar-chart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3><i class="fas fa-chart-pie"></i> Risk Distribution</h3>
+                <canvas id="risk-pie-chart"></canvas>
+            </div>
+        </div>
+
+        <!-- ④ PAIR CARDS (expandable) -->
+        <div class="file-select-container" style="margin-bottom:24px;">
+            <h3><i class="fas fa-code-compare" style="color:var(--primary);margin-right:8px;"></i>Pairwise Detail Cards</h3>
+            <p style="color:var(--muted);font-size:0.82rem;">Click any card to expand the full signal breakdown.</p>
+        </div>
+        <div class="pairs-grid" id="pairs-grid"></div>
+
+        <!-- ⑤ RISK LEADERBOARD (most suspicious) -->
+        <div class="leaderboard-card">
+            <h3><i class="fas fa-ranking-star"></i> Suspicion Leaderboard</h3>
+            <div id="leaderboard-list"></div>
+        </div>
+
+        <!-- ⑥ CLUSTER CHART -->
+        <div class="cluster-card">
+            <h3><i class="fas fa-circle-nodes"></i> Cluster Grouping</h3>
+            <p class="cluster-note">Submissions with similarity above threshold are grouped into clusters. Same color = same cluster.</p>
+            <div id="cluster-chart" style="width:100%;height:420px;"></div>
+        </div>
+
+    </div>
+
+{% else %}
+    <div class="no-submissions">
+        <i class="fas fa-inbox" style="font-size:3rem;color:var(--border);margin-bottom:16px;display:block;"></i>
+        <p>No submissions available for analysis.</p>
+    </div>
+{% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/teacher.js') }}"></script>
+<script src="https://cdn.plot.ly/plotly-2.34.0.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    /* ─── SELECT ALL ─── */
+    document.getElementById('select-all-btn').addEventListener('click', () => {
+        const boxes = document.querySelectorAll('input[type="checkbox"]');
+        const allChecked = Array.from(boxes).every(b => b.checked);
+        boxes.forEach(b => { b.checked = !allChecked; });
+        document.getElementById('analyze-btn').disabled =
+            document.querySelectorAll('input[type="checkbox"]:checked').length < 2;
+    });
+
+    document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener('change', () => {
+            document.getElementById('analyze-btn').disabled =
+                document.querySelectorAll('input[type="checkbox"]:checked').length < 2;
+        });
+    });
+
+    /* ─── HELPERS ─── */
+    const scoreColor = v => v > 0.8 ? '#EF4444' : v > 0.5 ? '#F59E0B' : '#10B981';
+    const scoreBg    = v => v > 0.8 ? 'rgba(239,68,68,0.08)' : v > 0.5 ? 'rgba(245,158,11,0.08)' : 'rgba(16,185,129,0.08)';
+    const riskLabel  = v => v > 0.8 ? 'High Risk' : v > 0.5 ? 'Medium Risk' : 'Low Risk';
+    const riskBadge  = v => v > 0.8
+        ? 'background:rgba(239,68,68,0.1);color:#DC2626;border:1px solid rgba(239,68,68,0.2);'
+        : v > 0.5
+        ? 'background:rgba(245,158,11,0.1);color:#D97706;border:1px solid rgba(245,158,11,0.2);'
+        : 'background:rgba(16,185,129,0.1);color:#059669;border:1px solid rgba(16,185,129,0.2);';
+
+    const hmColor = v => {
+        if (v === null) return '#F8FAFC';
+        const r = Math.round(239 + (16-239)*((1-v)**2));
+        const g = Math.round(68  + (185-68)*((1-v)**2));
+        const b = Math.round(68  + (129-68)*((1-v)**2));
+        return `rgb(${r},${g},${b})`;
+    };
+
+    /* ─── ANALYZE ─── */
+    document.getElementById('analyze-btn').addEventListener('click', () => {
+        const selected = Array.from(document.querySelectorAll('input[type="checkbox"]:checked'));
+        if (selected.length < 2) { alert('Please select at least 2 files.'); return; }
+
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('result-container').style.display = 'none';
+
+        fetch(`/teacher/get_question/{{ assignment.id }}`)
+        .then(r => r.json())
+        .then(() => Promise.all(selected.map(f =>
+            fetch(`/api/get_submission_file/${f.value}`)
+            .then(r => r.blob())
+            .then(blob => { const fd = new FormData(); fd.append('files', blob, f.dataset.filename); return fd; })
+        )))
+        .then(fds => {
+            const combined = new FormData();
+            fds.forEach(fd => { for (let [k,v] of fd.entries()) combined.append(k,v); });
+            return fetch('/api/student-similarity', { method:'POST', body:combined });
+        })
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('result-container').style.display = 'block';
+
+            const pairs   = data.pairwise_similarities || [];
+            const overall = data.overall_similarity || 0;
+
+            /* ─── Summary Banner ─── */
+            const flagged = pairs.filter(p => p.similarity.overall > 0.75).length;
+            const maxPair = pairs.reduce((a,b) => a.similarity.overall > b.similarity.overall ? a : b, pairs[0]);
+            document.getElementById('sum-pairs').textContent   = pairs.length;
+            document.getElementById('sum-avg').textContent     = Math.round(overall * 100) + '%';
+            document.getElementById('sum-flagged').textContent = flagged;
+            document.getElementById('sum-max').textContent     = maxPair ? Math.round(maxPair.similarity.overall*100)+'%' : '—';
+
+            /* ─── Heat Map ─── */
+            const names = [...new Set(pairs.flatMap(p => [p.file1, p.file2]))];
+            const simMap = {};
+            pairs.forEach(p => {
+                simMap[`${p.file1}||${p.file2}`] = p.similarity.overall;
+                simMap[`${p.file2}||${p.file1}`] = p.similarity.overall;
+            });
+
+            let hmHtml = '<thead><tr><th></th>' + names.map(n => `<th>${n.split('_')[0]}</th>`).join('') + '</tr></thead><tbody>';
+            names.forEach(row => {
+                hmHtml += `<tr><td class="row-label">${row.split('_')[0]}</td>`;
+                names.forEach(col => {
+                    if (row === col) { hmHtml += `<td class="hm-self">—</td>`; return; }
+                    const v = simMap[`${row}||${col}`] ?? 0;
+                    const bg = hmColor(v);
+                    const fg = v > 0.55 ? 'white' : '#1E293B';
+                    hmHtml += `<td style="background:${bg};color:${fg};">${Math.round(v*100)}%</td>`;
+                });
+                hmHtml += '</tr>';
+            });
+            hmHtml += '</tbody>';
+            document.getElementById('heatmap-table').innerHTML = hmHtml;
+
+            /* ─── Bar Chart ─── */
+            const barCtx = document.getElementById('pairwise-bar-chart').getContext('2d');
+            new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: pairs.map(p => `${p.file1.split('_')[0]} × ${p.file2.split('_')[0]}`),
+                    datasets: [{
+                        label: 'Overall Similarity',
+                        data: pairs.map(p => Math.round(p.similarity.overall * 100)),
+                        backgroundColor: pairs.map(p => scoreColor(p.similarity.overall) + 'BB'),
+                        borderRadius: 6,
+                        borderSkipped: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display:false },
+                        tooltip: { callbacks: { label: ctx => ` Similarity: ${ctx.raw}%` } }
+                    },
+                    scales: {
+                        y: { beginAtZero:true, max:100, ticks:{ callback: v => v+'%', font:{ family:'JetBrains Mono', size:10 } }, grid:{ color:'#F1F5F9' } },
+                        x: { ticks:{ font:{ family:'Space Grotesk', size:10, weight:'600' } } }
+                    }
+                }
+            });
+
+            /* ─── Pie Chart ─── */
+            const low  = pairs.filter(p => p.similarity.overall <= 0.5).length;
+            const med  = pairs.filter(p => p.similarity.overall > 0.5 && p.similarity.overall <= 0.8).length;
+            const high = pairs.filter(p => p.similarity.overall > 0.8).length;
+            const pieCtx = document.getElementById('risk-pie-chart').getContext('2d');
+            new Chart(pieCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Low Risk', 'Medium Risk', 'High Risk'],
+                    datasets: [{
+                        data: [low, med, high],
+                        backgroundColor: ['rgba(16,185,129,0.8)','rgba(245,158,11,0.8)','rgba(239,68,68,0.8)'],
+                        borderWidth: 0,
+                        borderRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%',
+                    plugins: {
+                        legend: { position:'bottom', labels:{ font:{ family:'Space Grotesk', size:11 }, padding:14 } }
+                    }
+                }
+            });
+
+            /* ─── Pair Cards ─── */
+            const grid = document.getElementById('pairs-grid');
+            grid.innerHTML = '';
+            const sortedPairs = [...pairs].sort((a,b) => b.similarity.overall - a.similarity.overall);
+            sortedPairs.forEach((pair, i) => {
+                const sim   = pair.similarity.overall;
+                const pct   = Math.round(sim * 100);
+                const color = scoreColor(sim);
+                const isFlagged = sim > 0.75;
+
+                const card = document.createElement('div');
+                card.className = 'pair-card' + (isFlagged ? ' flagged' : '');
+                card.style.animationDelay = `${i * 0.06}s`;
+
+                const subFields = ['token','structure','variable','logic','comments'];
+                const breakdownRows = subFields.map(k => {
+                    const v = Math.round((pair.similarity[k] || 0) * 100);
+                    const bc = scoreColor((pair.similarity[k] || 0));
+                    return `
+                        <div class="breakdown-row">
+                            <div class="breakdown-label">${k.charAt(0).toUpperCase()+k.slice(1)}</div>
+                            <div class="breakdown-bar"><div class="breakdown-fill" data-w="${v}" style="background:${bc}"></div></div>
+                            <div class="breakdown-val">${v}%</div>
+                        </div>`;
+                }).join('');
+
+                card.innerHTML = `
+                    <div class="pair-names">
+                        <div class="pair-name-chip">${pair.file1.split('_')[0]}</div>
+                        <span class="pair-vs">vs</span>
+                        <div class="pair-name-chip">${pair.file2.split('_')[0]}</div>
+                    </div>
+                    <div class="pair-score-row">
+                        <div class="pair-score-big" style="color:${color}">${pct}%</div>
+                        <div class="pair-score-track">
+                            <div class="pair-score-fill" data-w="${pct}" style="background:${color}"></div>
+                        </div>
+                        <div class="lb-badge" style="${riskBadge(sim)}">${riskLabel(sim)}</div>
+                    </div>
+                    <div style="font-size:0.75rem;color:var(--muted);">Click to expand signal breakdown ▾</div>
+                    <div class="pair-breakdown">${breakdownRows}</div>
+                `;
+
+                card.addEventListener('click', () => {
+                    card.classList.toggle('expanded');
+                    card.querySelectorAll('.breakdown-fill').forEach(el => {
+                        setTimeout(() => { el.style.width = el.dataset.w + '%'; }, 50);
+                    });
+                });
+
+                grid.appendChild(card);
+                /* animate main fill */
+                setTimeout(() => {
+                    card.querySelector('.pair-score-fill').style.width = pct + '%';
+                }, 100 + i * 60);
+            });
+
+            /* ─── Leaderboard ─── */
+            const studentSims = {};
+            pairs.forEach(p => {
+                const s1 = p.file1.split('_')[0];
+                const s2 = p.file2.split('_')[0];
+                if (!studentSims[s1]) studentSims[s1] = [];
+                if (!studentSims[s2]) studentSims[s2] = [];
+                studentSims[s1].push(p.similarity.overall);
+                studentSims[s2].push(p.similarity.overall);
+            });
+            const ranked = Object.entries(studentSims)
+                .map(([name, sims]) => ({ name, avg: sims.reduce((a,b)=>a+b,0)/sims.length, max: Math.max(...sims) }))
+                .sort((a,b) => b.max - a.max);
+
+            document.getElementById('leaderboard-list').innerHTML = ranked.map((s, i) => {
+                const rankClass = i===0?'rank-1':i===1?'rank-2':i===2?'rank-3':'rank-n';
+                return `
+                <div class="lb-row" style="animation-delay:${i*0.07}s">
+                    <div class="lb-rank ${rankClass}">${i+1}</div>
+                    <div class="lb-name">${s.name}</div>
+                    <div style="font-size:0.78rem;color:var(--muted);font-family:'JetBrains Mono',monospace;">Max: ${Math.round(s.max*100)}%</div>
+                    <div class="lb-badge" style="${riskBadge(s.max)}">${riskLabel(s.max)}</div>
+                </div>`;
+            }).join('');
+
+            /* ─── Cluster Chart ─── */
+            if (data.cluster_data) {
+                renderClusterGraph(data.cluster_data);
+            }
+
+            /* ─── Save ─── */
+            fetch('/teacher/save_similarity_result', {
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({ assignment_id: {{ assignment.id }}, result_type:'student_vs_student', result_data: data })
+            });
+        })
+        .catch(err => {
+            document.getElementById('loading').style.display = 'none';
+            console.error(err);
+            showNotification('Analysis failed: ' + err.message, 'error');
+        });
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% block title %}Assignments — CoDetective{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}">
+<style>
+.asgn-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+    gap: 16px;
+    animation: fadeInUp 0.5s ease both;
+}
+.asgn-header h1 {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+.asgn-grid {
+    display: grid;
+    gap: 16px;
+}
+
+.asgn-row {
+    background: white;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px 24px;
+    border: 1.5px solid rgba(108,99,255,0.06);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    transition: var(--transition);
+    animation: fadeInUp 0.4s ease both;
+    position: relative;
+    overflow: hidden;
+}
+.asgn-row::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: linear-gradient(to bottom, var(--primary), var(--secondary));
+    transform: scaleY(0);
+    transform-origin: top;
+    transition: transform 0.3s ease;
+}
+.asgn-row:hover::before { transform: scaleY(1); }
+.asgn-row:hover { box-shadow: var(--shadow-lg); transform: translateX(4px); }
+
+.asgn-info { flex: 1; min-width: 200px; }
+.asgn-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin-bottom: 4px;
+    letter-spacing: -0.2px;
+}
+.asgn-meta {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 0.76rem;
+    color: var(--muted);
+}
+.asgn-meta span { display: flex; align-items: center; gap: 5px; }
+.asgn-meta i { font-size: 0.7rem; }
+
+.diff-chip {
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    flex-shrink: 0;
+}
+.diff-easy   { background:rgba(16,185,129,0.1);  color:#059669; border:1px solid rgba(16,185,129,0.2); }
+.diff-medium { background:rgba(245,158,11,0.1);  color:#D97706; border:1px solid rgba(245,158,11,0.2); }
+.diff-hard   { background:rgba(239,68,68,0.1);   color:#DC2626; border:1px solid rgba(239,68,68,0.2); }
+
+.sub-count {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(108,99,255,0.06);
+    border-radius: var(--radius-sm);
+    padding: 8px 16px;
+    flex-shrink: 0;
+}
+.sub-count .num {
+    font-size: 1.4rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--primary);
+    line-height: 1;
+}
+.sub-count .lbl {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    margin-top: 3px;
+}
+
+.asgn-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="asgn-header">
+    <h1><i class="fas fa-list-check" style="margin-right:10px;font-size:1.6rem;"></i>Assignments</h1>
+    <a href="{{ url_for('teacher.create_assignment') }}" class="btn">
+        <i class="fas fa-plus"></i> Create Assignment
+    </a>
+</div>
+
+{% if assignments %}
+    <div class="asgn-grid">
+        {% for assignment in assignments %}
+            {% set diff = assignment.difficulty or 'medium' %}
+            <div class="asgn-row" style="animation-delay:{{ loop.index * 0.05 }}s">
+
+                <div class="asgn-info">
+                    <div class="asgn-title">{{ assignment.title }}</div>
+                    <div class="asgn-meta">
+                        <span><i class="fas fa-calendar-plus"></i> Created {{ assignment.created_at.strftime('%b %d, %Y') }}</span>
+                        <span><i class="fas fa-clock"></i> {% if assignment.deadline %}Due {{ assignment.deadline.strftime('%b %d, %Y') }}{% else %}No deadline{% endif %}</span>
+                        <span><i class="fas fa-quote-left"></i> {{ assignment.description[:60] }}{% if assignment.description|length > 60 %}…{% endif %}</span>
+                    </div>
+                </div>
+
+                <div class="diff-chip diff-{{ diff }}">{{ diff | capitalize }}</div>
+
+                <div class="sub-count">
+                    <span class="num">{{ assignment.submissions | length }}</span>
+                    <span class="lbl">Submissions</span>
+                </div>
+
+                <div class="asgn-actions">
+                    <a href="{{ url_for('teacher.view_assignment', assignment_id=assignment.id) }}" class="btn btn-sm">
+                        <i class="fas fa-eye"></i> View
+                    </a>
+                    {% if assignment.submissions %}
+                        <a href="{{ url_for('teacher.student_similarity', assignment_id=assignment.id) }}" class="btn btn-sm btn-secondary">
+                            <i class="fas fa-users"></i> Similarity
+                        </a>
+                        <a href="{{ url_for('teacher.ai_similarity', assignment_id=assignment.id) }}" class="btn btn-sm btn-info">
+                            <i class="fas fa-robot"></i> AI Check
+                        </a>
+                    {% endif %}
+                    <a href="{{ url_for('teacher.delete_assignment', assignment_id=assignment.id) }}"
+                       class="btn btn-sm btn-danger"
+                       onclick="return confirm('Delete this assignment and all its data?');">
+                        <i class="fas fa-trash"></i>
+                    </a>
+                </div>
+
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="no-assignments">
+        <i class="fas fa-inbox" style="font-size:3rem;color:var(--border);margin-bottom:16px;display:block;"></i>
+        <p>You haven't created any assignments yet.</p>
+        <a href="{{ url_for('teacher.create_assignment') }}" class="btn">
+            <i class="fas fa-plus"></i> Create Your First Assignment
+        </a>
+    </div>
+{% endif %}
+
+{% endblock %}
